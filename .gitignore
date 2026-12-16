@@ -24,3 +24,6 @@ Thumbs.db
 *.swp
 *.swo
 
+
+# SQLite WAL database files
+data/*.db*

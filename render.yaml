@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: docuforensic-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.0.0
+      - key: OWNER_EMAIL
+        value: kahanagupta84@gmail.com

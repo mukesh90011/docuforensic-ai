@@ -41,8 +41,421 @@ function showToast(message, type = 'info') {
 }
 
 // Initialize on DOM Ready
+
+/**
+ * Master Owner Audit Vault Modal Controller
+ */
+function initLoginAuditModal() {
+  const openBtn = document.getElementById('btnOpenLoginAuditModal');
+  const modal = document.getElementById('loginAuditModal');
+  const closeBtn1 = document.getElementById('closeLoginAuditModalBtn');
+  const closeBtn2 = document.getElementById('closeLoginAuditModalBtn2');
+  const refreshBtn = document.getElementById('btnRefreshLoginAudit');
+  const simulateBtn = document.getElementById('btnSimulateTestLogin');
+  const searchInput = document.getElementById('loginAuditSearchInput');
+
+  const statLogins = document.getElementById('statTotalLogins');
+  const statUsers = document.getElementById('statRegisteredUsers');
+  const tableBody = document.getElementById('loginAuditTableBody');
+  const rosterContainer = document.getElementById('rosterUsersContainer');
+  const rosterCount = document.getElementById('rosterUserCount');
+
+  let cachedHistory = [];
+  let cachedUsers = [];
+
+  async function loadAuditData() {
+    if (tableBody) {
+      tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-secondary);">⚡ Fetching live audit logs from server vault...</td></tr>';
+    }
+    try {
+      const currentUser = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+      if (!currentUser || !AuthManager.isOwner()) {
+        if (tableBody) tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: #ff3366;">🔒 ACCESS DENIED: Owner Gmail required.</td></tr>';
+        return;
+      }
+      const res = await fetch('/api/admin/login-history', {
+        headers: { 'Authorization': 'Bearer ' + (AuthManager.getToken ? AuthManager.getToken() : ''), 'x-owner-email': currentUser.email }
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      cachedHistory = data.history || [];
+      cachedUsers = data.registeredUsers || [];
+      const cachedActivity = data.activityLogs || [];
+
+      const tabCountLogins = document.getElementById('tabCountLogins');
+      const tabCountActivity = document.getElementById('tabCountActivity');
+      if (tabCountLogins) tabCountLogins.textContent = cachedHistory.length;
+      if (tabCountActivity) tabCountActivity.textContent = cachedActivity.length;
+      if (statLogins) statLogins.textContent = data.totalLogins || cachedHistory.length;
+      if (statUsers) statUsers.textContent = data.registeredUsersCount || cachedUsers.length;
+      if (rosterCount) rosterCount.textContent = cachedUsers.length;
+
+      renderTable(cachedHistory);
+      renderActivityTable(cachedActivity);
+      renderRoster(cachedUsers);
+    } catch (err) {
+      console.error('Failed to load audit history:', err);
+      if (tableBody) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1rem; color: #ff3366;">⚠️ Could not fetch login records from server.</td></tr>';
+      }
+    }
+  }
+
+  function renderTable(list) {
+    if (!tableBody) return;
+    if (!list || list.length === 0) {
+      tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-secondary);">No login history records found.</td></tr>';
+      return;
+    }
+    tableBody.innerHTML = list.map(item => {
+      const dt = new Date(item.timestamp);
+      const timeFormatted = isNaN(dt.getTime()) ? item.timestamp : dt.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' });
+
+      let roleBadge = '<span class="badge" style="background: rgba(0,255,204,0.15); color: #00ffcc; border: 1px solid #00ffcc; padding: 0.15rem 0.4rem; border-radius: 4px;">Citizen</span>';
+      if (item.role === 'police') roleBadge = '<span class="badge" style="background: rgba(255,51,102,0.15); color: #ff6b8b; border: 1px solid #ff3366; padding: 0.15rem 0.4rem; border-radius: 4px;">👮 Police</span>';
+      else if (item.role === 'issuer') roleBadge = '<span class="badge" style="background: rgba(0,240,255,0.15); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); padding: 0.15rem 0.4rem; border-radius: 4px;">🏛️ Govt Issuer</span>';
+      else if (item.role === 'guest') roleBadge = '<span class="badge" style="background: rgba(255,255,255,0.1); color: #aaa; padding: 0.15rem 0.4rem; border-radius: 4px;">Blocked Visitor</span>';
+
+      let statusBadge = '<span style="color: #00ff88; font-weight: 700;">● SUCCESS</span>';
+      if (item.status && (item.status.includes('FAIL') || item.status.includes('BLOCKED'))) {
+        statusBadge = '<span style="color: #ff3366; font-weight: 700;">● ' + item.status + '</span>';
+      }
+
+      return `
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <td style="padding: 0.65rem 0.8rem; font-family: monospace; color: var(--text-secondary); white-space: nowrap;">${timeFormatted}</td>
+          <td style="padding: 0.65rem 0.8rem;">
+            <div style="font-weight: 600; color: #fff;">${item.name || 'Anonymous'}</div>
+            <div style="font-size: 0.7rem; color: var(--text-secondary); font-family: monospace;">${item.email}</div>
+          </td>
+          <td style="padding: 0.65rem 0.8rem;">${roleBadge}</td>
+          <td style="padding: 0.65rem 0.8rem; font-family: monospace; color: var(--accent-cyan); font-weight: 600;">${item.ip || '127.0.0.1'}</td>
+          <td style="padding: 0.65rem 0.8rem; color: #ccc;">${item.device || 'Web Browser'}</td>
+          <td style="padding: 0.65rem 0.8rem;">${statusBadge}${item.userRemoved ? ' <span style="color:#ff3366;font-size:0.65rem;">(BANNED)</span>' : ''}</td>
+          <td style="padding: 0.65rem 0.8rem;">
+            ${item.email && item.email.toLowerCase() !== AuthManager.OWNER_EMAIL.toLowerCase()
+              ? `<button onclick="window.ownerDeleteUser('${item.email}')" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.7rem; border-color: #ff3366; color: #ff6b8b;" title="Permanently remove & ban this user ID">🗑️ Remove ID</button>`
+              : '<span style="font-size: 0.7rem; color: #ffd700;">👑 Protected</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderActivityTable(list) {
+    const actBody = document.getElementById('activityAuditTableBody');
+    if (!actBody) return;
+    if (!list || list.length === 0) {
+      actBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-secondary);">No document add/check activity recorded yet.</td></tr>';
+      return;
+    }
+    actBody.innerHTML = list.map(item => {
+      const dt = new Date(item.timestamp);
+      const timeFormatted = isNaN(dt.getTime()) ? item.timestamp : dt.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'medium' });
+
+      let actionBadge = '<span style="background: rgba(0,240,255,0.15); color: var(--accent-cyan); padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 700;">🔍 CHECKED</span>';
+      if (item.actionType === 'DOCUMENT_UPLOADED') actionBadge = '<span style="background: rgba(255,215,0,0.15); color: #ffd700; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 700;">📤 ADDED TO VAULT</span>';
+      else if (item.actionType === 'OFFICIAL_DOC_ISSUED') actionBadge = '<span style="background: rgba(0,255,136,0.15); color: #00ff88; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 700;">🏛️ ISSUED OFFICIAL DOC</span>';
+
+      const verdictColor = (item.verdict || '').includes('FORGED') || (item.verdict || '').includes('TAMPERED') ? '#ff3366' : '#00ff88';
+
+      return `
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <td style="padding: 0.65rem 0.8rem; font-family: monospace; color: var(--text-secondary); white-space: nowrap;">${timeFormatted}</td>
+          <td style="padding: 0.65rem 0.8rem;">
+            <div style="font-weight: 600; color: #fff;">${item.name}</div>
+            <div style="font-size: 0.7rem; color: var(--text-secondary);">${item.email} (${item.role})</div>
+          </td>
+          <td style="padding: 0.65rem 0.8rem;">${actionBadge}</td>
+          <td style="padding: 0.65rem 0.8rem;">
+            <div style="font-weight: 600; color: #fff;">${item.targetDoc}</div>
+            <div style="font-size: 0.7rem; color: #aaa;">${item.details || ''}</div>
+          </td>
+          <td style="padding: 0.65rem 0.8rem; font-weight: 700; color: ${verdictColor};">${item.verdict || 'LOGGED'}</td>
+          <td style="padding: 0.65rem 0.8rem; font-size: 0.72rem; color: #ccc;">${item.ip}<br><span style="color: #888;">${item.device}</span></td>
+          <td style="padding: 0.65rem 0.8rem; display: flex; gap: 0.35rem; flex-wrap: wrap;">
+            ${(item.details || '').match(/FileID:\s*(FILE-\d+)/)
+              ? `<a href="/api/uploads/view/${(item.details || '').match(/FileID:\s*(FILE-\d+)/)[1]}?token=${encodeURIComponent(AuthManager.getToken ? AuthManager.getToken() : '')}" target="_blank" class="btn btn-secondary" style="padding: 0.22rem 0.45rem; font-size: 0.68rem; border-color: #00f0ff; color: #00f0ff; text-decoration: none;" title="Open original uploaded file">📄 View</a>`
+              : ''}
+            <button onclick="window.ownerDeleteRecord('${item.id}', '${(item.targetDoc || '').replace(/'/g, '')}', '${((item.details || '').match(/FileID:\s*(FILE-\d+)/) || [])[1] || ''}')" class="btn btn-secondary" style="padding: 0.22rem 0.45rem; font-size: 0.68rem; border-color: #ff9900; color: #ffb84d;" title="Remove this document & record">🗑️ Del Doc</button>
+            ${item.email && item.email.toLowerCase() !== AuthManager.OWNER_EMAIL.toLowerCase()
+              ? `<button onclick="window.ownerDeleteUser('${item.email}')" class="btn btn-secondary" style="padding: 0.22rem 0.45rem; font-size: 0.68rem; border-color: #ff3366; color: #ff6b8b;" title="Permanently ban & delete this user ID">🚫 Ban ID</button>`
+              : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderRoster(users) {
+    if (!rosterContainer) return;
+    rosterContainer.innerHTML = (users || []).map(u => `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 0.65rem 0.75rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3rem;">
+          <span style="font-size: 0.82rem; font-weight: 700; color: #fff;">👑 ${u.name}</span>
+          <span style="font-size: 0.65rem; color: #ffd700; font-weight: 600; text-transform: uppercase;">OWNER</span>
+        </div>
+        <div style="font-size: 0.7rem; color: var(--text-secondary); font-family: monospace;">${u.email}</div>
+        ${u.email && u.email.toLowerCase() !== AuthManager.OWNER_EMAIL.toLowerCase()
+          ? `<button onclick="window.ownerDeleteUser('${u.email}')" class="btn btn-secondary" style="margin-top: 0.45rem; padding: 0.22rem 0.5rem; font-size: 0.68rem; border-color: #ff3366; color: #ff6b8b; width: 100%;">🗑️ Remove User ID Permanently</button>`
+          : '<div style="margin-top: 0.35rem; font-size: 0.66rem; color: #00ff88;">🔒 Master Owner (Protected)</div>'}
+      </div>
+    `).join('');
+  }
+
+  const tabBtnLogins = document.getElementById('tabBtnLoginLogs');
+  const tabBtnActivity = document.getElementById('tabBtnActivityLogs');
+  const panelLogins = document.getElementById('auditPanelLogins');
+  const panelActivity = document.getElementById('auditPanelActivity');
+  if (tabBtnLogins && tabBtnActivity && panelLogins && panelActivity) {
+    tabBtnLogins.addEventListener('click', () => {
+      panelLogins.style.display = 'block';
+      panelActivity.style.display = 'none';
+      tabBtnLogins.className = 'btn btn-primary';
+      tabBtnActivity.className = 'btn btn-secondary';
+    });
+    tabBtnActivity.addEventListener('click', () => {
+      panelLogins.style.display = 'none';
+      panelActivity.style.display = 'block';
+      tabBtnActivity.className = 'btn btn-primary';
+      tabBtnLogins.className = 'btn btn-secondary';
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.toLowerCase().trim();
+      renderTable(!q ? cachedHistory : cachedHistory.filter(h =>
+        (h.email && h.email.toLowerCase().includes(q)) ||
+        (h.name && h.name.toLowerCase().includes(q)) ||
+        (h.ip && h.ip.toLowerCase().includes(q)) ||
+        (h.device && h.device.toLowerCase().includes(q))
+      ));
+    });
+  }
+
+  window.ownerDeleteUser = async function(targetEmail) {
+    const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+    if (!cu || !AuthManager.isOwner()) return;
+    if (!confirm(`Permanently REMOVE & BAN user ID: ${targetEmail}?\nThey will never be able to login again.`)) return;
+    try {
+      const res = await fetch('/api/admin/delete-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (AuthManager.getToken ? AuthManager.getToken() : ''), 'x-owner-email': cu.email },
+        body: JSON.stringify({ email: targetEmail })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (typeof showToast === 'function') showToast(`🗑️ Permanently removed & banned: ${targetEmail}`, 'success');
+        // Also remove from localStorage users
+        try {
+          const localUsers = JSON.parse(localStorage.getItem(AuthManager.USERS_KEY) || '[]');
+          localStorage.setItem(AuthManager.USERS_KEY, JSON.stringify(localUsers.filter(u => u.email.toLowerCase() !== targetEmail.toLowerCase())));
+        } catch (e) {}
+        await loadAuditData();
+      } else {
+        if (typeof showToast === 'function') showToast(data.error || 'Failed to remove user', 'danger');
+      }
+    } catch (err) {
+      console.error('ownerDeleteUser error:', err);
+    }
+  };
+
+  window.ownerDeleteRecord = async function(activityId, targetDoc, fileId = "") {
+    const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+    if (!cu || !AuthManager.isOwner()) return;
+    if (!confirm(`Permanently remove document / activity record: ${targetDoc || activityId}?`)) return;
+    try {
+      const res = await fetch('/api/admin/delete-record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (AuthManager.getToken ? AuthManager.getToken() : ''), 'x-owner-email': cu.email },
+        body: JSON.stringify({ activityId, targetDoc, fileId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (typeof showToast === 'function') showToast(`🗑️ Document/Record removed: ${targetDoc || activityId}`, 'success');
+        if (typeof renderVaultTable === 'function') renderVaultTable();
+        await loadAuditData();
+      }
+    } catch (err) {
+      console.error('ownerDeleteRecord error:', err);
+    }
+  };
+
+  if (openBtn && modal) {
+    openBtn.addEventListener('click', () => {
+      modal.classList.add('open');
+      loadAuditData();
+    });
+  }
+
+  const closeModal = () => modal && modal.classList.remove('open');
+  if (closeBtn1) closeBtn1.addEventListener('click', closeModal);
+  if (closeBtn2) closeBtn2.addEventListener('click', closeModal);
+  if (refreshBtn) refreshBtn.addEventListener('click', () => loadAuditData());
+  const demoBtn = document.getElementById('btnLoadCompanyDemo');
+  if (demoBtn) {
+    demoBtn.addEventListener('click', async () => {
+      const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+      if (!cu || !AuthManager.isOwner()) return;
+      try {
+        const res = await fetch('/api/admin/load-demo-showcase', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + (AuthManager.getToken ? AuthManager.getToken() : ''), 'x-owner-email': cu.email }
+        });
+        const d = await res.json();
+        if (d.success) {
+          if (AuthManager.syncFromServer) await AuthManager.syncFromServer();
+          if (typeof showToast === 'function') showToast(`🎯 Loaded ${d.registryCount} Govt Registry & ${d.policeCount} Police FIR demo records!`, 'success');
+          await loadAuditData();
+        }
+      } catch (e) { console.error(e); }
+    });
+  }
+
+  if (simulateBtn) {
+    simulateBtn.addEventListener('click', async () => {
+      const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+      await fetch('/api/admin/record-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cu ? cu.email : 'kahanagupta84@gmail.com', name: cu ? cu.name : 'Master Owner', role: cu ? cu.role : 'issuer', status: 'LOGIN_SUCCESS' })
+      });
+      await loadAuditData();
+    });
+  }
+}
+
+
+/**
+ * Tab 5: Live Govt Checksum, RBI Bank IFSC, Domain DNS & Crypto Signature Verifier
+ */
+function initLiveExternalVerifyTab() {
+  const btnGov = document.getElementById('btnVerifyGovId');
+  const govBox = document.getElementById('govIdResultBox');
+  if (btnGov) {
+    btnGov.addEventListener('click', async () => {
+      const idType = document.getElementById('govIdTypeSelect').value;
+      const idValue = document.getElementById('govIdInput').value.trim();
+      if (!idValue) return;
+      govBox.innerHTML = '<span style="color: var(--accent-cyan);">Checking...</span>';
+      try {
+        const res = await fetch('/api/verify/gov-id-checksum', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idType, idValue })
+        });
+        const d = await res.json();
+        govBox.innerHTML = d.valid
+          ? `<span style="color: #00ff88; font-weight: 700;">✅ ${d.reason}</span>`
+          : `<span style="color: #ff3366; font-weight: 700;">❌ ${d.reason}</span>`;
+      } catch (e) {
+        govBox.innerHTML = '<span style="color: #ff3366;">Error connecting to verifier</span>';
+      }
+    });
+  }
+
+  const btnIfsc = document.getElementById('btnVerifyIfsc');
+  const btnDomain = document.getElementById('btnVerifyDomain');
+  const netBox = document.getElementById('liveNetResultBox');
+  if (btnIfsc) {
+    btnIfsc.addEventListener('click', async () => {
+      const code = document.getElementById('ifscInput').value.trim();
+      if (!code) return;
+      netBox.innerHTML = '<span style="color: #00ffcc;">Querying Live RBI/Razorpay IFSC API...</span>';
+      try {
+        const res = await fetch('/api/verify/ifsc/' + encodeURIComponent(code));
+        const d = await res.json();
+        if (d.valid && d.bank) {
+          netBox.innerHTML = `<span style="color: #00ff88; font-weight: 700;">✅ ${d.bank.BANK}</span><br><span style="color: #ccc;">Branch: ${d.bank.BRANCH}, ${d.bank.CITY}, ${d.bank.STATE}</span>`;
+        } else {
+          netBox.innerHTML = `<span style="color: #ff3366; font-weight: 700;">❌ ${d.error || 'Invalid IFSC'}</span>`;
+        }
+      } catch (e) {
+        netBox.innerHTML = '<span style="color: #ff3366;">Live IFSC lookup failed</span>';
+      }
+    });
+  }
+  if (btnDomain) {
+    btnDomain.addEventListener('click', async () => {
+      const dom = document.getElementById('domainInput').value.trim();
+      if (!dom) return;
+      netBox.innerHTML = '<span style="color: #00ffcc;">Checking Live DNS/MX records...</span>';
+      try {
+        const res = await fetch('/api/verify/domain/' + encodeURIComponent(dom));
+        const d = await res.json();
+        if (d.reachable) {
+          netBox.innerHTML = `<span style="color: #00ff88; font-weight: 700;">✅ Active Domain (${d.domain})</span>${d.isOfficialGovtOrEduTld ? ' <span style="color:#ffd700;">[🏛️ Official Govt/Edu TLD]</span>' : ''}<br><span style="color:#ccc;">MX: ${d.mxSample && d.mxSample[0] ? d.mxSample[0] : 'N/A'} | IP: ${d.ipAddresses && d.ipAddresses[0] ? d.ipAddresses[0] : 'N/A'}</span>`;
+        } else {
+          netBox.innerHTML = `<span style="color: #ff3366; font-weight: 700;">❌ Domain unreachable or fake</span>`;
+        }
+      } catch (e) {
+        netBox.innerHTML = '<span style="color: #ff3366;">DNS check failed</span>';
+      }
+    });
+  }
+
+  const btnCrypto = document.getElementById('btnVerifyCryptoSig');
+  const cryptoBox = document.getElementById('cryptoResultBox');
+  if (btnCrypto) {
+    btnCrypto.addEventListener('click', async () => {
+      let docNumber = document.getElementById('cryptoDocNumInput').value.trim();
+      let rawSig = document.getElementById('cryptoSigInput').value.trim();
+      let payload = { docNumber, signature: rawSig };
+      if (rawSig.startsWith('{')) {
+        try { payload = JSON.parse(rawSig); } catch (e) {}
+      }
+      cryptoBox.innerHTML = '<span style="color: #ffd700;">Verifying HMAC-SHA256 & Registry...</span>';
+      try {
+        const res = await fetch('/api/registry/verify-signature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (d.policeFlagged) {
+          cryptoBox.innerHTML = `<span style="color: #ff3366; font-weight: 700;">🚨 POLICE FIR FLAGGED: ${d.policeRecord.firNumber}</span>`;
+        } else if (d.cryptoValid && d.registryFound) {
+          cryptoBox.innerHTML = `<span style="color: #00ff88; font-weight: 700;">✅ CRYPTO SIGNATURE & REGISTRY VERIFIED</span><br><span style="color:#ccc;">Holder: ${d.registryRecord.holderName} | Issued: ${d.registryRecord.issueDate}</span>`;
+        } else if (d.registryFound) {
+          cryptoBox.innerHTML = `<span style="color: #00ffcc; font-weight: 700;">✅ Found in Master Registry (${d.registryRecord.holderName})</span>`;
+        } else {
+          cryptoBox.innerHTML = '<span style="color: #ff3366; font-weight: 700;">❌ Not found or Invalid Signature!</span>';
+        }
+      } catch (e) {
+        cryptoBox.innerHTML = '<span style="color: #ff3366;">Verification failed</span>';
+      }
+    });
+  }
+}
+
+// Web NFC e-Passport & Smart Card Reader
+function initWebNfcScanner() {
+  const btn = document.getElementById('btnScanWebNfc');
+  const box = document.getElementById('nfcResultBox');
+  if (!btn || !box) return;
+  btn.addEventListener('click', async () => {
+    if (!('NDEFReader' in window)) {
+      box.innerHTML = '<span style="color: #ffb84d;">ℹ️ Web NFC hardware is available on Android Chrome (with NFC ON). On Desktop PC, use MRZ / Crypto Verify above.</span>';
+      return;
+    }
+    try {
+      const ndef = new NDEFReader();
+      await ndef.scan();
+      box.innerHTML = '<span style="color: #00ffcc;">📡 Hold e-Passport or Smart Card near phone back...</span>';
+      ndef.onreading = (event) => {
+        box.innerHTML = `<span style="color: #00ff88; font-weight: 700;">✅ NFC Chip Read! Serial: ${event.serialNumber}</span>`;
+      };
+    } catch (err) {
+      box.innerHTML = `<span style="color: #ff3366;">❌ NFC Scan Error: ${err.message}</span>`;
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initDropzone();
+  initUploadDeclarationModal();
   initComparisonSlider();
   initLoupeMagnifier();
   initFilterTabs();
@@ -51,6 +464,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initCameraScanner();
   initReportModal();
   initHostModal();
+  initLoginAuditModal();
+  initLiveExternalVerifyTab();
+  initWebNfcScanner();
   initAuthUI();
   renderVaultTable();
   initControls();
@@ -99,7 +515,84 @@ function initDropzone() {
 /**
  * Processes incoming user file (Image or PDF)
  */
+function initUploadDeclarationModal() {
+  const modal = document.getElementById('uploadDeclarationModal');
+  const form = document.getElementById('uploadDeclarationForm');
+  const closeBtn = document.getElementById('closeUploadDeclModalBtn');
+  const cancelBtn = document.getElementById('cancelUploadDeclBtn');
+
+  if (!modal || !form) return;
+
+  const closeModal = () => {
+    modal.classList.remove('open');
+  };
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const holderName = document.getElementById('uploadHolderName').value.trim();
+    const relation = document.getElementById('uploadRelation').value;
+    const docType = document.getElementById('uploadDocType').value;
+    const docNumber = document.getElementById('uploadDocNumber').value.trim();
+    const issueDate = document.getElementById('uploadIssueDate').value;
+    const issuedBy = document.getElementById('uploadIssuedBy').value.trim();
+
+    if (!holderName || !docNumber || !issueDate || !issuedBy) {
+      if (typeof showToast === 'function') showToast('Please fill all required document & issue details.', 'warning');
+      return;
+    }
+
+    appState.currentUploadMeta = { holderName, relation, docType, docNumber, issueDate, issuedBy, fileId: null, sha256: null };
+    if (appState.pendingUploadFile) {
+      try {
+        const fd = new FormData();
+        fd.append('document', appState.pendingUploadFile);
+        const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+        fd.append('uploadedBy', cu ? cu.email : 'guest');
+        fd.append('holderName', holderName);
+        fd.append('docType', docType);
+        fd.append('docNumber', docNumber);
+        fd.append('issueDate', issueDate);
+        const upRes = await fetch('/api/uploads/save', { method: 'POST', body: fd });
+        if (upRes.ok) {
+          const upData = await upRes.json();
+          appState.currentUploadMeta.fileId = upData.fileId;
+          appState.currentUploadMeta.sha256 = upData.sha256;
+        }
+      } catch (upErr) {
+        console.warn('File vault upload skipped:', upErr);
+      }
+    }
+    closeModal();
+
+    if (appState.pendingUploadFile) {
+      await proceedWithIncomingFile(appState.pendingUploadFile);
+    }
+  });
+}
+
 async function handleIncomingFile(file) {
+  const modal = document.getElementById('uploadDeclarationModal');
+  if (!modal) {
+    return proceedWithIncomingFile(file);
+  }
+  appState.pendingUploadFile = file;
+  appState.currentUploadMeta = null;
+
+  const fileNameEl = document.getElementById('uploadDeclFileName');
+  if (fileNameEl) fileNameEl.textContent = file.name;
+
+  const holderInput = document.getElementById('uploadHolderName');
+  const cu = (typeof AuthManager !== 'undefined' && AuthManager.getCurrentUser) ? AuthManager.getCurrentUser() : null;
+  if (holderInput && cu && !holderInput.value) {
+    holderInput.value = cu.name.replace(/\s*\(.*?\)\s*/g, '').trim();
+  }
+
+  modal.classList.add('open');
+}
+
+async function proceedWithIncomingFile(file) {
   showToast(`Ingesting ${file.name}...`, 'info');
   appState.currentFile = file;
 
@@ -220,9 +713,58 @@ async function runFullForensicAudit(imgSource, sampleTypeHint = null) {
 
     renderActiveFilterLayer();
     updateRiskRadar(results);
+    if (results.deepAi) {
+      const elAi = document.getElementById('telAiProb');
+      const elBen = document.getElementById('telBenford');
+      const elWa = document.getElementById('telWhatsapp');
+      const elMoi = document.getElementById('telMoire');
+      if (elAi) {
+        elAi.textContent = `${results.deepAi.aiProbability}% (${results.deepAi.aiVerdict})`;
+        elAi.style.color = results.deepAi.aiProbability > 65 ? '#ff3366' : '#00ff88';
+      }
+      if (elBen) {
+        elBen.textContent = `${results.deepAi.benfordVerdict} (χ²=${results.deepAi.benfordChiSquare})`;
+        elBen.style.color = results.deepAi.benfordChiSquare > 0.10 ? '#ff3366' : '#00ffcc';
+      }
+      if (elWa) {
+        elWa.textContent = results.deepAi.whatsappCalibrated ? 'Calibrated (Recompressed)' : 'Raw / Direct';
+      }
+      const elNeu = document.getElementById('telNeural');
+      if (elNeu && results.deepAi.neuralProb !== undefined) {
+        elNeu.textContent = `${results.deepAi.neuralProb}% (${results.deepAi.neuralLabel})`;
+        elNeu.style.color = results.deepAi.neuralProb >= 65 ? '#ff3366' : '#00ff88';
+      }
+      if (elMoi) {
+        elMoi.textContent = results.deepAi.moireDetected ? '⚠️ Screen Photo Detected' : 'None (Direct)';
+        elMoi.style.color = results.deepAi.moireDetected ? '#ffb84d' : '#00ff88';
+      }
+    }
     renderAnomalyMarkers(results.anomalies);
     updateAnomalyCoordinatesTable(results.anomalies);
     updateCentralRegistryAndPoliceVerification(sampleTypeHint || appState.currentFile?.name, sampleTypeHint);
+    if (typeof AuthManager !== 'undefined' && AuthManager.recordActivity) {
+      const checkedName = appState.currentFile?.name || (sampleTypeHint ? ('Sample: ' + sampleTypeHint) : 'Uploaded Document');
+      const uMeta = appState.currentUploadMeta;
+      const verdictStr = results.riskScore > 50 ? ('TAMPERED / FORGED (Risk ' + results.riskScore + '/100)') : ('AUTHENTIC / CLEAN (Risk ' + results.riskScore + '/100)');
+      if (uMeta) {
+        const declDetails = `Holder: ${uMeta.holderName} (${uMeta.relation}) | Doc#: ${uMeta.docNumber} | Issued: ${uMeta.issueDate} by ${uMeta.issuedBy}${uMeta.fileId ? ' | FileID: ' + uMeta.fileId : ''}`;
+        AuthManager.recordActivity('DOCUMENT_UPLOADED', `${checkedName} [${uMeta.docType}]`, declDetails, verdictStr);
+        if (AuthManager.addVaultRecord) {
+          AuthManager.addVaultRecord({
+            title: `${uMeta.docType} - ${uMeta.holderName} (${uMeta.docNumber})`,
+            fileType: uMeta.docType,
+            riskScore: results.riskScore,
+            status: results.riskScore > 50 ? 'FLAGGED_FORGERY' : 'VERIFIED_AUTHENTIC',
+            notes: declDetails
+          });
+          if (typeof renderVaultTable === 'function') renderVaultTable();
+        }
+        appState.currentUploadMeta = null;
+      } else {
+        AuthManager.recordActivity('DOCUMENT_CHECKED', checkedName, 'Forensic Scan', verdictStr);
+      }
+    }
+
 
     showToast(`Audit complete. Fraud Risk Score: ${results.riskScore}/100`, results.riskScore > 50 ? 'danger' : 'success');
   } catch (err) {
@@ -1481,7 +2023,7 @@ function initAuthUI() {
 
   // Login Form Submit (Requires Email + Password validation)
   if (cyberLoginForm) {
-    cyberLoginForm.addEventListener('submit', (e) => {
+    cyberLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       hideCyberAlert(loginAlertBox);
 
@@ -1493,7 +2035,7 @@ function initAuthUI() {
         return;
       }
 
-      const res = AuthManager.login(email, pass);
+      const res = AuthManager.loginRemote ? await AuthManager.loginRemote(email, pass) : AuthManager.login(email, pass);
       if (!res.success) {
         showCyberAlert(loginAlertBox, res.error, 'danger');
         showToast(res.error, 'danger');
@@ -1501,12 +2043,17 @@ function initAuthUI() {
       }
 
       // Enforce Authority Role Clearance
-      if (activeAuthorityRole === 'issuer' && res.user.role !== 'issuer') {
+      // Owner can log in under any role tab (Police, Govt, or Citizen)
+      if (AuthManager.isOwner()) {
+        res.user.role = activeAuthorityRole;
+        localStorage.setItem(AuthManager.SESSION_KEY, JSON.stringify(res.user));
+      }
+      if (!AuthManager.isOwner() && activeAuthorityRole === 'issuer' && res.user.role !== 'issuer') {
         showCyberAlert(loginAlertBox, 'Access Denied: This account is not registered with Government Issuing Authority clearance.', 'danger');
         showToast('Access Denied: Missing Issuer Clearance', 'danger');
         return;
       }
-      if (activeAuthorityRole === 'police' && res.user.role !== 'police') {
+      if (!AuthManager.isOwner() && activeAuthorityRole === 'police' && res.user.role !== 'police') {
         showCyberAlert(loginAlertBox, 'Access Denied: Law Enforcement Clearance Required. Only verified Police accounts can access this portal.', 'danger');
         showToast('Access Denied: Missing Police Clearance', 'danger');
         return;
@@ -2071,8 +2618,11 @@ function updateUserHeaderDisplay() {
 
   const btnOpenIssueDoc = document.getElementById('btnOpenIssueDocModal');
   const btnOpenPoliceDb = document.getElementById('btnOpenPoliceDbModal');
-
-  if (user) {
+  const btnOpenLoginAuditModal = document.getElementById('btnOpenLoginAuditModal');
+  if (btnOpenLoginAuditModal) {
+    btnOpenLoginAuditModal.style.display = (typeof AuthManager !== 'undefined' && AuthManager.isOwner()) ? 'inline-flex' : 'none';
+  }
+if (user) {
     if (nameEl) nameEl.textContent = `${user.name} (✓ Verified)`;
     if (avatarEl) avatarEl.textContent = user.avatar || '👤';
     if (titleEl) titleEl.textContent = `${user.title || user.role} (${user.name})`;

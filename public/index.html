@@ -66,7 +66,7 @@
   <link rel="apple-touch-icon" href="./icons/logo.png">
 
   <!-- Core CSS -->
-  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css?v=17">
 </head>
 
 <body>
@@ -470,7 +470,16 @@
         <span>Audit Report</span>
       </button>
 
-      <!-- Host Anywhere & Multi-Browser Connect Button -->
+        <!-- Live Security & Login Audit Button (OWNER ONLY) -->
+        <button id="btnOpenLoginAuditModal" class="btn btn-secondary" title="Master Owner Only: View logins & user document activity" style="display: none; border-color: #ffd700; color: #ffd700;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>👑 Owner Audit</span>
+        </button>
+
+        <!-- Host Anywhere & Multi-Browser Connect Button -->
       <button id="openHostModalBtn" class="btn btn-secondary" title="Connect any browser, phone, or deploy online">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10" />
@@ -940,6 +949,16 @@
 
     <!-- Deep-Dive Verification Tabs (MRZ / Math / Metadata / Anomaly Log) -->
     <section class="verification-tabs-section">
+
+      <!-- Deep AI & Anti-Compression Forensic Telemetry Bar -->
+      <div id="deepAiTelemetryBar" style="margin-top: 0.85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6rem; padding: 0.75rem; background: rgba(0, 240, 255, 0.04); border: 1px solid rgba(0, 240, 255, 0.18); border-radius: 8px; font-size: 0.76rem;">
+        <div><span style="color: var(--text-secondary);">🤖 AI Synthetic Prob:</span> <strong id="telAiProb" style="color: #00ff88;">--</strong></div>
+        <div><span style="color: var(--text-secondary);">📊 Benford's Law:</span> <strong id="telBenford" style="color: #00ffcc;">--</strong></div>
+        <div><span style="color: var(--text-secondary);">📱 WhatsApp Guard:</span> <strong id="telWhatsapp" style="color: var(--accent-cyan);">--</strong></div>
+        <div><span style="color: var(--text-secondary);">📺 Screen Moiré:</span> <strong id="telMoire" style="color: #fff;">--</strong></div>
+        <div><span style="color: var(--text-secondary);">🧬 Neural MLP:</span> <strong id="telNeural" style="color: #ffd700;">--</strong></div>
+      </div>
+    
       <div class="tabs-nav">
         <button class="tab-btn active" data-tab="tab-mrz">
           🛂 Passport / ID MRZ Checksum
@@ -952,6 +971,9 @@
         </button>
         <button class="tab-btn" data-tab="tab-anomalies">
           🎯 Anomaly Hotspot Coordinates
+        </button>
+        <button class="tab-btn" data-tab="tab-live-verify" style="color: #00ffcc;">
+          🌐 Live Govt / Bank / Crypto Verify
         </button>
       </div>
 
@@ -1129,6 +1151,55 @@
         </table>
       </div>
 
+    
+      <!-- Tab 5: Live External Govt/Bank/Crypto Verification -->
+      <div class="tab-pane" id="tab-live-verify">
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          Real-time mathematical checksums (UIDAI Verhoeff, GSTIN Mod-36, PAN Entity), live RBI Bank IFSC lookup, Issuing Authority DNS verification, and HMAC-SHA256 Digital Signature verification.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+          <!-- Box 1: Aadhaar / PAN / GSTIN -->
+          <div style="background: rgba(0,240,255,0.04); border: 1px solid rgba(0,240,255,0.2); border-radius: 8px; padding: 1rem;">
+            <h4 style="font-size: 0.9rem; color: var(--accent-cyan); margin: 0 0 0.6rem 0;">🪪 Aadhaar / PAN / GSTIN Checksum</h4>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.6rem;">
+              <select id="govIdTypeSelect" class="form-input" style="background: #0d1322; color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem; font-size: 0.8rem;">
+                <option value="aadhaar">Aadhaar (Verhoeff)</option>
+                <option value="pan">PAN Card</option>
+                <option value="gstin">GSTIN (Mod-36)</option>
+              </select>
+              <input type="text" id="govIdInput" placeholder="Enter ID Number..." class="form-input" style="flex: 1; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+            </div>
+            <button id="btnVerifyGovId" class="btn btn-primary" style="width: 100%; font-size: 0.8rem; padding: 0.45rem;">Verify Checksum</button>
+            <div id="govIdResultBox" style="margin-top: 0.6rem; font-size: 0.76rem; min-height: 22px;"></div>
+          </div>
+
+          <!-- Box 2: Live RBI Bank IFSC & Domain DNS -->
+          <div style="background: rgba(0,255,204,0.04); border: 1px solid rgba(0,255,204,0.2); border-radius: 8px; padding: 1rem;">
+            <h4 style="font-size: 0.9rem; color: #00ffcc; margin: 0 0 0.6rem 0;">🏦 Live Bank IFSC & Issuer Domain</h4>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <input type="text" id="ifscInput" placeholder="IFSC (e.g. SBIN0000691)" class="form-input" style="flex: 1; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+              <button id="btnVerifyIfsc" class="btn btn-secondary" style="border-color: #00ffcc; color: #00ffcc; font-size: 0.78rem; padding: 0.45rem 0.7rem;">Live IFSC</button>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <input type="text" id="domainInput" placeholder="Domain (e.g. uidai.gov.in)" class="form-input" style="flex: 1; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+              <button id="btnVerifyDomain" class="btn btn-secondary" style="border-color: #00ffcc; color: #00ffcc; font-size: 0.78rem; padding: 0.45rem 0.7rem;">Check DNS</button>
+            </div>
+            <div id="liveNetResultBox" style="margin-top: 0.5rem; font-size: 0.75rem; min-height: 22px;"></div>
+          </div>
+
+          <!-- Box 3: Cryptographic Signature & QR Verifier -->
+          <div style="background: rgba(255,215,0,0.04); border: 1px solid rgba(255,215,0,0.22); border-radius: 8px; padding: 1rem;">
+            <h4 style="font-size: 0.9rem; color: #ffd700; margin: 0 0 0.6rem 0;">🔐 Crypto Signature / Registry Verify</h4>
+            <input type="text" id="cryptoDocNumInput" placeholder="Document Number (e.g. DOC-2026-101)" class="form-input" style="width: 100%; margin-bottom: 0.45rem; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+            <input type="text" id="cryptoSigInput" placeholder="Signature (DFSIG-...) or Paste QR JSON" class="form-input" style="width: 100%; margin-bottom: 0.5rem; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+            <button id="btnVerifyCryptoSig" class="btn btn-secondary" style="width: 100%; border-color: #ffd700; color: #ffd700; font-size: 0.8rem; padding: 0.45rem;">Verify Signature & Registry</button>
+            <div id="cryptoResultBox" style="margin-top: 0.55rem; font-size: 0.75rem; min-height: 22px;"></div>
+            <button id="btnScanWebNfc" class="btn btn-secondary" style="width: 100%; margin-top: 0.5rem; border-color: #00f0ff; color: #00f0ff; font-size: 0.76rem; padding: 0.4rem;">📡 Scan e-Passport / Smart Card NFC</button>
+            <div id="nfcResultBox" style="margin-top: 0.35rem; font-size: 0.72rem; color: var(--text-secondary);"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Document Audit Vault & Verification Queue (Who Uploaded / Who Can Check) -->
@@ -1808,19 +1879,206 @@
     </div>
   </div>
 
+    <!-- Live Security & Login Audit Vault Modal -->
+  <div class="modal-overlay" id="loginAuditModal">
+    <div class="modal-dialog" style="max-width: 900px; border-color: #ffd700; box-shadow: 0 0 45px rgba(255, 215, 0, 0.22);">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.6rem;">
+          <span style="font-size: 1.5rem;">👑</span>
+          <div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: #ffd700; margin: 0;">Master Owner Audit Vault</h3>
+            <p style="font-size: 0.76rem; color: var(--text-secondary); margin: 0;">Owner-Only Tracking: Login Attempts, IP Addresses, Devices & Document Activity</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="closeLoginAuditModalBtn">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding-top: 1rem; max-height: 75vh; overflow-y: auto;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 1.2rem;">
+          <div style="background: rgba(255, 215, 0, 0.07); border: 1px solid rgba(255, 215, 0, 0.25); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.72rem; color: #ffd700; font-weight: 600; text-transform: uppercase;">Total Logins Logged</div>
+            <div id="statTotalLogins" style="font-size: 1.6rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">0</div>
+            <div style="font-size: 0.68rem; color: var(--text-secondary);">Recorded in server vault</div>
+          </div>
+          <div style="background: rgba(0, 255, 204, 0.07); border: 1px solid rgba(0, 255, 204, 0.25); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.72rem; color: #00ffcc; font-weight: 600; text-transform: uppercase;">Authorized Accounts</div>
+            <div id="statRegisteredUsers" style="font-size: 1.6rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">1</div>
+            <div style="font-size: 0.68rem; color: var(--text-secondary);">Owner-Locked Mode</div>
+          </div>
+          <div style="background: rgba(0, 240, 255, 0.07); border: 1px solid rgba(0, 240, 255, 0.25); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.72rem; color: var(--accent-cyan); font-weight: 600; text-transform: uppercase;">Storage Location</div>
+            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-top: 0.4rem; font-family: monospace;">SQLite WAL</div>
+            <div style="font-size: 0.68rem; color: var(--text-secondary);">docuforensic.db + uploads/</div>
+          </div>
+          <div style="background: rgba(0, 255, 136, 0.07); border: 1px solid rgba(0, 255, 136, 0.25); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.72rem; color: #00ff88; font-weight: 600; text-transform: uppercase;">Owner Lock Status</div>
+            <div style="font-size: 0.95rem; font-weight: 800; color: #00ff88; margin-top: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span class="pulse-dot" style="background: #00ff88; display: inline-block; width: 8px; height: 8px; border-radius: 50%;"></span> Strict Owner Only
+            </div>
+            <div style="font-size: 0.68rem; color: var(--text-secondary);">Non-owner auth blocked</div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 0.6rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap;">
+          <input type="text" id="loginAuditSearchInput" class="form-input" placeholder="🔍 Search by Email, Name, IP, or Device..." style="flex: 1; min-width: 200px; padding: 0.5rem 0.8rem; font-size: 0.82rem; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #fff;">
+          <button id="btnRefreshLoginAudit" class="btn btn-secondary" style="border-color: #ffd700; color: #ffd700; padding: 0.5rem 0.9rem; font-size: 0.8rem;">
+            🔄 Refresh Logs
+          </button>
+          <button id="btnLoadCompanyDemo" class="btn btn-secondary" style="border-color: #00ff88; color: #00ff88; padding: 0.5rem 0.85rem; font-size: 0.78rem;" title="Populate sample Govt Registry & Police FIR records for company demo">🎯 Load Demo Showcase</button>
+          <button id="btnSimulateTestLogin" class="btn btn-secondary" style="border-color: rgba(255,255,255,0.2); color: #fff; padding: 0.5rem 0.8rem; font-size: 0.78rem;">
+            ⚡ Quick Test Ping
+          </button>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.6rem;">
+          <button id="tabBtnLoginLogs" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.45rem 0.9rem;">
+            🔐 Login History (<span id="tabCountLogins">0</span>)
+          </button>
+          <button id="tabBtnActivityLogs" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.45rem 0.9rem; border-color: #00ffcc; color: #00ffcc;">
+            📋 User Activity: Added & Checked (<span id="tabCountActivity">0</span>)
+          </button>
+        </div>
+
+        <div id="auditPanelLogins">
+          <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.3); margin-bottom: 1.25rem;">
+            <div style="overflow-x: auto;">
+              <table class="report-table" style="width: 100%; margin: 0; font-size: 0.78rem; border-collapse: collapse;">
+                <thead>
+                  <tr style="background: rgba(255, 215, 0, 0.1); border-bottom: 1px solid rgba(255, 215, 0, 0.2); text-align: left;">
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">Timestamp</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">User / Email</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">Role</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">IP Address</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">Device / Browser</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">Auth Status</th>
+                    <th style="padding: 0.65rem 0.8rem; color: #ffd700;">Owner Action</th>
+                  </tr>
+                </thead>
+                <tbody id="loginAuditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="auditPanelActivity" style="display: none; border: 1px solid rgba(0,255,204,0.2); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.3); margin-bottom: 1.25rem;">
+          <div style="overflow-x: auto;">
+            <table class="report-table" style="width: 100%; margin: 0; font-size: 0.78rem; border-collapse: collapse;">
+              <thead>
+                <tr style="background: rgba(0, 255, 204, 0.1); border-bottom: 1px solid rgba(0, 255, 204, 0.2); text-align: left;">
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">Timestamp</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">User / Role</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">Action Type</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">Document Added / Checked</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">Result / Verdict</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">IP & Device</th>
+                  <th style="padding: 0.65rem 0.8rem; color: #00ffcc;">Owner Action</th>
+                </tr>
+              </thead>
+              <tbody id="activityAuditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem;">
+          <h4 style="font-size: 0.9rem; color: var(--accent-cyan); margin-bottom: 0.6rem;">
+            👥 Authorized Users in Database (<span id="rosterUserCount">0</span>)
+          </h4>
+          <div id="rosterUsersContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.6rem;"></div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
+          <button type="button" class="btn btn-secondary" id="closeLoginAuditModalBtn2">Close Audit Vault</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- Mandatory Document Uploader & Issue Date Declaration Modal -->
+  <div class="modal-overlay" id="uploadDeclarationModal">
+    <div class="modal-dialog" style="max-width: 540px; border-color: var(--accent-cyan); box-shadow: 0 0 40px rgba(0, 240, 255, 0.2);">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.6rem;">
+          <span style="font-size: 1.4rem;">📋</span>
+          <div>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--accent-cyan); margin: 0;">Document Holder & Issue Details</h3>
+            <p style="font-size: 0.74rem; color: var(--text-secondary); margin: 0;">Enter who this document belongs to and when it was issued before scanning</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="closeUploadDeclModalBtn">&times;</button>
+      </div>
+
+      <form id="uploadDeclarationForm" class="modal-body" style="padding-top: 1rem; display: flex; flex-direction: column; gap: 0.85rem;">
+        <div style="background: rgba(0, 240, 255, 0.06); border: 1px solid rgba(0, 240, 255, 0.2); border-radius: 6px; padding: 0.55rem 0.75rem; font-size: 0.78rem; color: #fff;">
+          📄 Selected File: <strong id="uploadDeclFileName" style="color: var(--accent-cyan);">document.jpg</strong>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Document Holder Name *</label>
+            <input type="text" id="uploadHolderName" required placeholder="e.g., Rahul Sharma" class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Who are you? (Relation) *</label>
+            <select id="uploadRelation" required class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: #0d1322; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+              <option value="Self (Own Document)">Self (My Own Document)</option>
+              <option value="Applicant / Candidate">Job / College Applicant</option>
+              <option value="Customer / KYC">Customer / Bank KYC</option>
+              <option value="Verification Request">Third-Party Verification</option>
+              <option value="Suspect / Case Evidence">Police / Case Evidence</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Document Type *</label>
+            <select id="uploadDocType" required class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: #0d1322; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+              <option value="Aadhaar / National ID">Aadhaar / National ID</option>
+              <option value="Biometric Passport">Passport</option>
+              <option value="Academic Degree / Certificate">Academic Certificate / Degree</option>
+              <option value="Commercial Tax Invoice">Tax Invoice / Bill</option>
+              <option value="Driving License / PAN">Driving License / PAN</option>
+              <option value="Other Official Document">Other Official Document</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Document Number / ID *</label>
+            <input type="text" id="uploadDocNumber" required placeholder="e.g., DOC-2026-9012" class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Document Issue Date (Kab Issue Hua) *</label>
+            <input type="date" id="uploadIssueDate" required class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">Issuing Authority (Kisne Issue Kiya) *</label>
+            <input type="text" id="uploadIssuedBy" required placeholder="e.g., UIDAI / University / Govt" class="form-input" style="width: 100%; padding: 0.5rem 0.7rem; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; color: #fff; font-size: 0.82rem;">
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.85rem;">
+          <button type="button" class="btn btn-secondary" id="cancelUploadDeclBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #00f0ff, #0080ff); color: #000; font-weight: 700;">🚀 Submit & Run Forensic Scan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notifications Container -->
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Application Logic Scripts -->
-  <script src="./js/forensic-core.js"></script>
+  <script src="./js/forensic-core.js?v=17"></script>
   <script src="./js/document-validator.js"></script>
   <script src="./js/metadata-extractor.js"></script>
   <script src="./js/ocr-engine.js"></script>
   <script src="./js/forensic-report.js"></script>
-  <script src="./js/auth.js"></script>
+  <script src="./js/auth.js?v=17"></script>
   <script src="./js/pwa.js"></script>
   <script src="./js/dynamic-bg.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./js/app.js?v=17"></script>
 </body>
 
 </html>

@@ -1,5 +1,5 @@
 # Use official Node.js LTS lightweight container
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Set application directory
 WORKDIR /app

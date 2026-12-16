@@ -1,46 +1,18 @@
 {
   "users": [
     {
-      "id": "usr_issuer_1",
-      "firstName": "Dr. Rajesh",
-      "surname": "Sharma",
-      "name": "Dr. Rajesh Sharma (Govt Registrar)",
-      "email": "uidai.issuing.authority@gmail.com",
-      "password": "admin",
-      "role": "issuer",
-      "title": "Chief Registrar & Govt Issuing Authority",
-      "department": "UIDAI & National Academic Accreditation Authority",
-      "avatar": "🏛️",
-      "verifiedGmail": true,
-      "createdAt": "2026-10-01T00:00:00.000Z"
-    },
-    {
-      "id": "usr_citizen_1",
-      "firstName": "Mukesh",
+      "id": "usr_owner_master",
+      "firstName": "Kahana",
       "surname": "Gupta",
-      "name": "Mukesh Gupta (Citizen)",
-      "email": "mukesh098@gmail.com",
-      "password": "Asdzxc@123",
-      "role": "citizen",
-      "title": "Citizen Document Holder",
-      "department": "Citizen Self-Verification Portal",
-      "avatar": "👤",
+      "name": "Kahana Gupta (Master Owner)",
+      "email": "kahanagupta84@gmail.com",
+      "password": "scrypt:a111e82b7411a765cb7492b2aab8d94e:6ee5080381d6933ff3a85ade739911c3066651b8d96ccc00699f4e4fe1598641a8fb86d3390bad007218116443998339f46e2c87c5882dd6816a165f10f3c16d",
+      "role": "issuer",
+      "title": "Master Site Owner & Chief Forensic Controller",
+      "department": "Master Command & Audit Vault",
+      "avatar": "👑",
       "verifiedGmail": true,
-      "createdAt": "2026-10-01T00:00:00.000Z"
-    },
-    {
-      "id": "usr_police_1",
-      "firstName": "Inspector Vikram",
-      "surname": "Rathore",
-      "name": "Inspector Vikram Rathore",
-      "email": "cybercrime.investigator@gmail.com",
-      "password": "police",
-      "role": "police",
-      "title": "Senior Cyber Crime & Forensic Inspector",
-      "department": "Police Crime Branch & Forgery Investigation Unit",
-      "avatar": "👮",
-      "verifiedGmail": true,
-      "createdAt": "2026-10-01T00:00:00.000Z"
+      "createdAt": "2026-11-30T16:52:50.662Z"
     }
   ],
   "masterRegistry": [
@@ -49,199 +21,374 @@
       "docNumber": "AADHAAR-9021-4412-8800",
       "docType": "Aadhaar Identity Card",
       "holderName": "Mukesh Gupta",
-      "fatherName": "Ramprasad Gupta",
-      "dob": "1998-05-12",
-      "address": "Arya College Campus, Jaipur, Rajasthan, India",
-      "issuedBy": "Unique Identification Authority of India (UIDAI) - Govt of India",
+      "issuedBy": "UIDAI - Govt of India",
       "issueDate": "2022-04-10",
-      "sampleType": "id_specimen",
-      "status": "AUTHENTIC_ACTIVE",
-      "securityFeatures": [
-        "Holographic Ashoka Emblem",
-        "Guilloche Micro-pattern",
-        "UIDAI Digital QR Stamp"
-      ],
-      "crimeRecord": false
+      "signature": "DFSIG-D8172DED421A8209F89CC5DB",
+      "status": "AUTHENTIC_ACTIVE"
     },
     {
       "id": "REG-MEA-8920",
       "docNumber": "A98442109",
       "docType": "Biometric Passport (TD3)",
       "holderName": "Marcus Vance",
-      "dob": "1989-08-14",
-      "issuedBy": "Ministry of External Affairs / Consular Division",
+      "issuedBy": "Ministry of External Affairs",
       "issueDate": "2021-12-31",
-      "sampleType": "passport",
-      "status": "OFFICIAL_RECORD_TAMPERED",
-      "securityFeatures": [
-        "ICAO 9303 MRZ Modulo-10 Checksum",
-        "UV Fluorescent Fibers"
-      ],
-      "tamperNotice": "Original registered name is 'Marcus Vance'. The uploaded document was modified with photo splicing to impersonate Elizabeth Clara with corrupted MRZ checksum.",
-      "crimeRecord": true,
-      "linkedFir": "FIR #78/2026 - International Forged Passport Syndicate"
-    },
-    {
-      "id": "REG-CERT-AI-991",
-      "docNumber": "CERT-AI-2026-991",
-      "docType": "AI & Data Science Professional Certificate",
-      "holderName": "Mukesh Gupta",
-      "institute": "Arya College AI Training & Research Center",
-      "issuedBy": "National AI Accreditation Board & Arya College",
-      "issueDate": "2026-05-15",
-      "sampleType": "clean",
-      "status": "AUTHENTIC_ACTIVE",
-      "securityFeatures": [
-        "Cryptographic Verification Hash",
-        "Digital Registrar Seal"
-      ],
-      "crimeRecord": false
-    },
-    {
-      "id": "REG-INV-2026",
-      "docNumber": "INV-2026-8820",
-      "docType": "Commercial Tax Invoice",
-      "issuedBy": "Apex International Logistics & Customs Clearing",
-      "billedTo": "Global Freight Forwarders Ltd",
-      "originalTotal": 3464,
-      "issueDate": "2026-10-14",
-      "sampleType": "invoice",
-      "status": "OFFICIAL_RECORD_TAMPERED",
-      "tamperNotice": "Original registered invoice total is $3,464.00. The uploaded document was inflated to $9,464.00 (+$6,000 fraud).",
-      "crimeRecord": true,
-      "linkedFir": "FIR #402/2025 - Financial Fraud & Invoice Inflation"
+      "signature": "DFSIG-4D83A80C356F442FA9F58FE8",
+      "status": "OFFICIAL_RECORD_TAMPERED"
     }
   ],
   "policeDatabase": [
     {
-      "firNumber": "FIR #78/2026 / Cyber Crime Unit",
-      "caseTitle": "International Forged Passport & Identity Theft Syndicate",
-      "suspectName": "Vikram Malhotra (Alias: Elizabeth Clara / Fake Passport)",
-      "linkedDocNumber": "A98442109",
-      "policeStation": "Cyber Crime Police Station, New Delhi",
-      "sections": "Section 468, 471, 420 IPC (Forgery for Cheating & False Identity)",
-      "status": "WANTED / CRITICAL ALERT",
+      "firNumber": "FIR #846/2026 / Crime Branch",
+      "caseTitle": "Document Forgery & Digital Impersonation Investigation",
+      "suspectName": "Unidentified Suspect",
+      "linkedDocNumber": "SUSPECT-DOC-1815",
+      "policeStation": "Master Command & Audit Vault",
+      "sections": "Section 468, 471, 420 IPC",
+      "status": "IMPOUNDED / ACTIVE INVESTIGATION",
       "severity": "HIGH_CRIME",
-      "details": "Suspect used spliced photo over genuine passport record A98442109 to flee immigration checkpoint."
+      "details": "Document \"[Vault: 3.jpeg]\" was flagged for digital forgery and impounded by Police Investigator.",
+      "timestamp": "2026-12-01T07:17:31.537Z"
     },
     {
-      "firNumber": "FIR #402/2025 / EOW Branch",
-      "caseTitle": "Commercial Invoice Inflation & Bank Loan Fraud",
-      "suspectName": "Apex Trade Associates / Syndicate #4",
-      "linkedDocNumber": "INV-2026-8820",
-      "policeStation": "Economic Offences Wing (EOW)",
-      "sections": "Section 467, 471 IPC & Prevention of Money Laundering Act",
-      "status": "UNDER ACTIVE CHARGESHEET",
-      "severity": "FINANCIAL_CRIME",
-      "details": "Altered tax invoices by +$6,000 using digital font manipulation to claim unauthorized bank credits."
+      "firNumber": "FIR #730/2026 / Crime Branch",
+      "caseTitle": "Document Forgery & Digital Impersonation Investigation",
+      "suspectName": "Unidentified Suspect",
+      "linkedDocNumber": "SUSPECT-DOC-4639",
+      "policeStation": "Master Command & Audit Vault",
+      "sections": "Section 468, 471, 420 IPC",
+      "status": "IMPOUNDED / ACTIVE INVESTIGATION",
+      "severity": "HIGH_CRIME",
+      "details": "Document \"[Vault: 3.jpeg]\" was flagged for digital forgery and impounded by Police Investigator.",
+      "timestamp": "2026-12-01T07:17:31.379Z"
+    },
+    {
+      "firNumber": "FIR #704/2026 / Crime Branch",
+      "caseTitle": "Document Forgery & Digital Impersonation Investigation",
+      "suspectName": "Unidentified Suspect",
+      "linkedDocNumber": "SUSPECT-DOC-5630",
+      "policeStation": "Master Command & Audit Vault",
+      "sections": "Section 468, 471, 420 IPC",
+      "status": "IMPOUNDED / ACTIVE INVESTIGATION",
+      "severity": "HIGH_CRIME",
+      "details": "Document \"[Vault: 3.jpeg]\" was flagged for digital forgery and impounded by Police Investigator.",
+      "timestamp": "2026-12-01T07:17:31.194Z"
+    },
+    {
+      "firNumber": "FIR #78/2026 / Cyber Crime Unit",
+      "caseTitle": "International Forged Passport & Identity Theft Syndicate",
+      "suspectName": "Vikram Malhotra (Alias: Elizabeth Clara)",
+      "linkedDocNumber": "A98442109",
+      "policeStation": "Cyber Crime Police Station, New Delhi",
+      "sections": "Section 468, 471, 420 IPC",
+      "status": "WANTED / CRITICAL ALERT",
+      "severity": "HIGH_CRIME"
     }
   ],
   "scans": [
     {
-      "id": "SCAN-1794670479472",
-      "title": "chinu sig.jpeg",
+      "id": "SCAN-1796109451546",
+      "title": "[Vault: 3.jpeg]",
       "sampleType": null,
       "riskScore": 0,
       "verdict": "UNKNOWN",
       "checksum": null,
-      "timestamp": "2026-11-14T15:34:39.472Z"
+      "timestamp": "2026-12-01T07:17:31.546Z"
     },
     {
-      "id": "SCAN-1794670465400",
-      "title": "chinu sig.jpeg",
+      "id": "SCAN-1796109451388",
+      "title": "[Vault: 3.jpeg]",
       "sampleType": null,
       "riskScore": 0,
       "verdict": "UNKNOWN",
       "checksum": null,
-      "timestamp": "2026-11-14T15:34:25.401Z"
+      "timestamp": "2026-12-01T07:17:31.388Z"
     },
     {
-      "id": "SCAN-1794670443483",
-      "title": "passport",
-      "sampleType": "passport",
-      "riskScore": 0,
-      "verdict": "UNKNOWN",
-      "checksum": null,
-      "timestamp": "2026-11-14T15:34:03.483Z"
-    },
-    {
-      "id": "SCAN-1794586907865",
-      "title": "passport",
-      "sampleType": "passport",
-      "riskScore": 0,
-      "verdict": "UNKNOWN",
-      "checksum": null,
-      "timestamp": "2026-11-13T16:21:47.865Z"
-    },
-    {
-      "id": "SCAN-1794586084525",
-      "title": "passport",
-      "sampleType": "passport",
-      "riskScore": 0,
-      "verdict": "UNKNOWN",
-      "checksum": null,
-      "timestamp": "2026-11-13T16:08:04.525Z"
-    },
-    {
-      "id": "SCAN-1794494168573",
-      "title": "passport",
-      "sampleType": "passport",
-      "riskScore": 0,
-      "verdict": "UNKNOWN",
-      "checksum": null,
-      "timestamp": "2026-11-12T14:36:08.573Z"
-    },
-    {
-      "id": "SCAN-1794494029617",
-      "title": "passport",
-      "sampleType": "passport",
-      "riskScore": 0,
-      "verdict": "UNKNOWN",
-      "checksum": null,
-      "timestamp": "2026-11-12T14:33:49.617Z"
-    },
-    {
-      "id": "SCAN-1794494010115",
-      "title": "chinu 10 .jpeg",
+      "id": "SCAN-1796109451206",
+      "title": "[Vault: 3.jpeg]",
       "sampleType": null,
       "riskScore": 0,
       "verdict": "UNKNOWN",
       "checksum": null,
-      "timestamp": "2026-11-12T14:33:30.115Z"
+      "timestamp": "2026-12-01T07:17:31.206Z"
     },
     {
-      "id": "SCAN-1794493977244",
-      "title": "chinu 10 .jpeg",
+      "id": "SCAN-1796109442875",
+      "title": "3.jpeg",
       "sampleType": null,
       "riskScore": 0,
       "verdict": "UNKNOWN",
       "checksum": null,
-      "timestamp": "2026-11-12T14:32:57.244Z"
+      "timestamp": "2026-12-01T07:17:22.875Z"
     },
     {
-      "id": "SCAN-1794493909028",
+      "id": "SCAN-1796109365755",
+      "title": "3.jpeg",
+      "sampleType": null,
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T07:16:05.755Z"
+    },
+    {
+      "id": "SCAN-1796109291448",
+      "title": "[Captured via Device Camera]",
+      "sampleType": null,
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T07:14:51.448Z"
+    },
+    {
+      "id": "SCAN-1796109267648",
       "title": "passport",
       "sampleType": "passport",
       "riskScore": 0,
       "verdict": "UNKNOWN",
       "checksum": null,
-      "timestamp": "2026-11-12T14:31:49.028Z"
+      "timestamp": "2026-12-01T07:14:27.648Z"
     },
     {
-      "id": "SCAN-INIT-01",
-      "title": "United Federation Passport - Bio Page",
+      "id": "SCAN-1796108823439",
+      "title": "passport",
       "sampleType": "passport",
-      "riskScore": 88,
-      "verdict": "FLAGGED_FORGERY",
-      "timestamp": "2026-10-28T09:15:00.000Z"
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T07:07:03.439Z"
     },
     {
-      "id": "SCAN-INIT-02",
-      "title": "Logistics Commercial Invoice #INV-2026",
-      "sampleType": "invoice",
-      "riskScore": 76,
-      "verdict": "PENDING_REVIEW",
-      "timestamp": "2026-10-28T08:40:00.000Z"
+      "id": "SCAN-1796106768394",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T06:32:48.394Z"
+    },
+    {
+      "id": "SCAN-1796106763932",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T06:32:43.932Z"
+    },
+    {
+      "id": "SCAN-1796106716258",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T06:31:56.259Z"
+    },
+    {
+      "id": "SCAN-1796104831757",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T06:00:31.757Z"
+    },
+    {
+      "id": "SCAN-1796104816949",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T06:00:16.949Z"
+    },
+    {
+      "id": "SCAN-1796100472665",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-12-01T04:47:52.665Z"
+    },
+    {
+      "id": "SCAN-1796057646504",
+      "title": "passport",
+      "sampleType": "passport",
+      "riskScore": 0,
+      "verdict": "UNKNOWN",
+      "checksum": null,
+      "timestamp": "2026-11-30T16:54:06.504Z"
     }
-  ]
+  ],
+  "vault": [],
+  "loginHistory": [
+    {
+      "id": "LOG-1796109404583",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:44.583Z"
+    },
+    {
+      "id": "LOG-1796109397073",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:37.073Z"
+    },
+    {
+      "id": "LOG-1796109388140",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:28.140Z"
+    },
+    {
+      "id": "LOG-1796109385589",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:25.589Z"
+    },
+    {
+      "id": "LOG-1796109385448",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:25.448Z"
+    },
+    {
+      "id": "LOG-1796109385295",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:25.295Z"
+    },
+    {
+      "id": "LOG-1796109385138",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:25.138Z"
+    },
+    {
+      "id": "LOG-1796109384897",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:24.897Z"
+    },
+    {
+      "id": "LOG-1796109383974",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:23.974Z"
+    },
+    {
+      "id": "LOG-1796109382911",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "FAILED_PASSWORD",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:16:22.911Z"
+    },
+    {
+      "id": "LOG-1796109273725",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "LOGIN_SUCCESS",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:14:33.725Z"
+    },
+    {
+      "id": "LOG-1796108828037",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "LOGIN_SUCCESS",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:07:08.038Z"
+    },
+    {
+      "id": "LOG-1796107634562",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "LOGIN_SUCCESS",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Browser)",
+      "timestamp": "2026-12-01T06:47:14.562Z"
+    },
+    {
+      "id": "LOG-1796106721855",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "LOGIN_SUCCESS",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T06:32:01.855Z"
+    },
+    {
+      "id": "LOG-1796057648657",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "status": "LOGIN_SUCCESS",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-11-30T16:54:08.657Z"
+    }
+  ],
+  "activityLogs": [
+    {
+      "id": "ACT-1796109442892",
+      "email": "kahanagupta84@gmail.com",
+      "name": "Kahana Gupta (Master Owner)",
+      "role": "issuer",
+      "actionType": "DOCUMENT_CHECKED",
+      "targetDoc": "3.jpeg",
+      "details": "Forensic Scan",
+      "verdict": "TAMPERED / FORGED (Risk 81/100)",
+      "ip": "127.0.0.1",
+      "device": "Windows PC (Microsoft Edge)",
+      "timestamp": "2026-12-01T07:17:22.892Z"
+    }
+  ],
+  "bannedEmails": []
 }

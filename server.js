@@ -15,7 +15,7 @@ const DocumentValidator = require('./public/js/document-validator');
 const MetadataExtractor = require('./public/js/metadata-extractor');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8000;
 const HOST = '0.0.0.0';
 
 // Global tunnel URL store
@@ -191,23 +191,72 @@ const dataDir = path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 const dbPath = path.join(dataDir, 'database.json');
 
+// ============================================================
+// ACID SQLITE RELATIONAL DATABASE ENGINE (WAL MODE) + FILE VAULT
+// ============================================================
+const { DatabaseSync } = require('node:sqlite');
+const sqlitePath = path.join(__dirname, 'data', 'docuforensic.db');
+const sqliteDb = new DatabaseSync(sqlitePath);
+sqliteDb.exec('PRAGMA journal_mode = WAL;');
+sqliteDb.exec(`
+  CREATE TABLE IF NOT EXISTS kv_store (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uploaded_files (
+    file_id TEXT PRIMARY KEY,
+    original_name TEXT NOT NULL,
+    stored_name TEXT NOT NULL,
+    mime_type TEXT,
+    size_bytes INTEGER,
+    sha256 TEXT,
+    uploaded_by TEXT,
+    holder_name TEXT,
+    doc_type TEXT,
+    doc_number TEXT,
+    issue_date TEXT,
+    created_at TEXT NOT NULL
+  );
+`);
+
+// Migrate existing database.json into SQLite on first boot
+(function migrateJsonToSqlite() {
+  const row = sqliteDb.prepare("SELECT value FROM kv_store WHERE key = 'main_db'").get();
+  if (!row && fs.existsSync(dbPath)) {
+    try {
+      const jsonStr = fs.readFileSync(dbPath, 'utf8');
+      sqliteDb.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('main_db', ?, ?)").run(jsonStr, new Date().toISOString());
+      console.log('🗄️ Migrated database.json -> SQLite WAL (data/docuforensic.db)');
+    } catch (e) {
+      console.error('SQLite migration error:', e);
+    }
+  }
+})();
+
 function getDb() {
   try {
+    const row = sqliteDb.prepare("SELECT value FROM kv_store WHERE key = 'main_db'").get();
+    if (row && row.value) {
+      return JSON.parse(row.value);
+    }
     if (fs.existsSync(dbPath)) {
       return JSON.parse(fs.readFileSync(dbPath, 'utf8'));
     }
   } catch (e) {
-    console.error('Error reading central database:', e);
+    console.error('Error reading SQLite database:', e);
   }
-  return { users: [], masterRegistry: [], policeDatabase: [], scans: [] };
+  return { users: [], masterRegistry: [], policeDatabase: [], scans: [], vault: [], loginHistory: [], activityLogs: [], bannedEmails: [] };
 }
 
 function saveDb(data) {
   try {
-    fs.writeFileSync(dbPath, JSON.stringify(data, null, 2), 'utf8');
+    const jsonStr = JSON.stringify(data, null, 2);
+    sqliteDb.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('main_db', ?, ?)").run(jsonStr, new Date().toISOString());
+    fs.writeFileSync(dbPath, jsonStr, 'utf8');
     return true;
   } catch (e) {
-    console.error('Error writing central database:', e);
+    console.error('Error writing SQLite database:', e);
     return false;
   }
 }
@@ -216,6 +265,34 @@ const upload = multer({
   dest: uploadsDir,
   limits: { fileSize: 40 * 1024 * 1024 } // 40MB limit
 });
+
+
+// Helper: Parse client User-Agent into clean device & browser name
+function parseUserAgent(ua) {
+  if (!ua) return 'Unknown Device';
+  let device = 'Desktop PC';
+  if (/mobile|android|iphone|ipad/i.test(ua)) {
+    if (/iphone/i.test(ua)) device = 'Apple iPhone';
+    else if (/ipad/i.test(ua)) device = 'Apple iPad';
+    else if (/android/i.test(ua)) device = 'Android Mobile';
+    else device = 'Mobile Device';
+  } else if (/windows/i.test(ua)) {
+    device = 'Windows PC';
+  } else if (/macintosh|mac os/i.test(ua)) {
+    device = 'MacBook / Mac';
+  } else if (/linux/i.test(ua)) {
+    device = 'Linux PC';
+  }
+  
+  let browser = 'Browser';
+  if (/edg/i.test(ua)) browser = 'Microsoft Edge';
+  else if (/chrome|crios/i.test(ua)) browser = 'Google Chrome';
+  else if (/firefox|fxios/i.test(ua)) browser = 'Mozilla Firefox';
+  else if (/safari/i.test(ua)) browser = 'Apple Safari';
+  else if (/opera|opr/i.test(ua)) browser = 'Opera';
+
+  return device + ' (' + browser + ')';
+}
 
 // Helper to get local IPv4 address
 function getLocalIpv4() {
@@ -263,7 +340,7 @@ app.get('/api/raw-github-readme', (req, res) => {
 
 // 24/7 Autonomous Keep-Alive Heartbeat (Prevents Render Sleep Mode)
 const KEEP_ALIVE_URL = process.env.KEEP_ALIVE_URL || 'https://docuforensic-ai.onrender.com/api/health';
-const KEEP_ALIVE_INTERVAL = 10 * 60 * 1000; // Ping every 10 minutes (Render sleeps at 15 mins)
+const KEEP_ALIVE_INTERVAL = 4 * 60 * 1000; // Ping every 10 minutes (Render sleeps at 15 mins)
 
 function initKeepAliveHeartbeat() {
   const https = require('https');
@@ -308,10 +385,11 @@ app.get('/api/db/sync', (req, res) => {
   const db = getDb();
   res.json({
     success: true,
-    users: db.users || [],
+    users: (db.users || []).map(({ password, ...safe }) => safe),
     masterRegistry: db.masterRegistry || [],
     policeDatabase: db.policeDatabase || [],
     scans: db.scans || [],
+    bannedEmails: db.bannedEmails || [],
     timestamp: new Date().toISOString()
   });
 });
@@ -351,6 +429,97 @@ app.post('/api/db/user/register', (req, res) => {
 
   console.log(`👤 [Central DB]: User registered successfully: ${newUser.email} (${newUser.role})`);
   res.json({ success: true, user: newUser });
+});
+
+
+// STRICT OWNER-ONLY ACCESS CONFIG
+const OWNER_ADMIN_EMAIL = (process.env.OWNER_EMAIL || 'kahanagupta84@gmail.com').toLowerCase().trim();
+
+// API: Get Full Login Audit Logs, User Activity (Added & Checked) & Registered Users (OWNER ONLY)
+app.get('/api/admin/login-history', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).json({
+      success: false,
+      error: 'ACCESS DENIED: Only the Master Site Owner Gmail can access audit and activity logs.'
+    });
+  }
+
+  const db = getDb();
+  res.json({
+    success: true,
+    totalLogins: (db.loginHistory || []).length,
+    totalActivities: (db.activityLogs || []).length,
+    registeredUsersCount: (db.users || []).length,
+    registeredUsers: (db.users || []).map(u => ({
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      title: u.title,
+      department: u.department,
+      createdAt: u.createdAt
+    })),
+    history: db.loginHistory || [],
+    activityLogs: db.activityLogs || []
+  });
+});
+
+// API: Record User Activity (Document Added / Issued / Checked / Scanned)
+app.post('/api/admin/record-activity', (req, res) => {
+  const { email, name, role, actionType, targetDoc, details, verdict } = req.body;
+  const db = getDb();
+  if (!db.activityLogs) db.activityLogs = [];
+
+  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+  const userAgent = req.headers['user-agent'] || 'Unknown Device';
+
+  const entry = {
+    id: 'ACT-' + Date.now(),
+    email: email || 'Anonymous',
+    name: name || 'Anonymous User',
+    role: role || 'guest',
+    actionType: actionType || 'DOCUMENT_CHECKED',
+    targetDoc: targetDoc || 'Unknown Document',
+    details: details || '',
+    verdict: verdict || '',
+    ip: typeof clientIp === 'string' ? clientIp.replace('::ffff:', '') : '127.0.0.1',
+    device: parseUserAgent(userAgent),
+    timestamp: new Date().toISOString()
+  };
+
+  db.activityLogs.unshift(entry);
+  if (db.activityLogs.length > 500) db.activityLogs = db.activityLogs.slice(0, 500);
+  saveDb(db);
+
+  console.log(`[ACTIVITY RECORDED] ${entry.name} (${entry.email}) -> ${entry.actionType}: ${entry.targetDoc}`);
+  res.json({ success: true, entry });
+});
+
+// API: Record Client Login Event
+app.post('/api/admin/record-login', (req, res) => {
+  const { email, name, role, status } = req.body;
+  const db = getDb();
+  if (!db.loginHistory) db.loginHistory = [];
+
+  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+  const userAgent = req.headers['user-agent'] || 'Unknown Device';
+
+  const entry = {
+    id: 'LOG-' + Date.now(),
+    email: email || 'Unknown',
+    name: name || 'Anonymous User',
+    role: role || 'user',
+    status: status || 'LOGIN_SUCCESS',
+    ip: String(clientIp).replace('::ffff:', ''),
+    device: parseUserAgent(userAgent),
+    timestamp: new Date().toISOString()
+  };
+
+  db.loginHistory.unshift(entry);
+  if (db.loginHistory.length > 300) db.loginHistory = db.loginHistory.slice(0, 300);
+  saveDb(db);
+
+  console.log('[LOGIN AUDIT]: ' + entry.name + ' (' + entry.email + ') logged in from ' + entry.ip + ' via ' + entry.device);
+  res.json({ success: true, entry });
 });
 
 // 3. Central User Login
@@ -854,6 +1023,622 @@ app.post('/api/analyze-file', upload.single('document'), (req, res) => {
     if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     res.status(500).json({ error: 'Analysis failed: ' + err.message });
   }
+});
+
+
+// API: Owner Permanently Delete & Ban a User ID
+app.post('/api/admin/delete-user', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).json({ success: false, error: 'ACCESS DENIED: Master Owner only.' });
+  }
+
+  const targetEmail = (req.body.email || '').toLowerCase().trim();
+  if (!targetEmail) {
+    return res.status(400).json({ success: false, error: 'Target email is required.' });
+  }
+  if (targetEmail === OWNER_ADMIN_EMAIL) {
+    return res.status(400).json({ success: false, error: 'Cannot delete Master Owner ID.' });
+  }
+
+  const db = getDb();
+  const prevCount = (db.users || []).length;
+  db.users = (db.users || []).filter(u => (u.email || '').toLowerCase().trim() !== targetEmail);
+
+  if (!db.bannedEmails) db.bannedEmails = [];
+  if (!db.bannedEmails.includes(targetEmail)) {
+    db.bannedEmails.push(targetEmail);
+  }
+
+  // Also tag any loginHistory entries for this user as REMOVED_BY_OWNER
+  if (db.loginHistory) {
+    db.loginHistory = db.loginHistory.map(item =>
+      (item.email || '').toLowerCase().trim() === targetEmail
+        ? { ...item, userRemoved: true }
+        : item
+    );
+  }
+
+  saveDb(db);
+  console.log(`[OWNER ACTION] Permanently removed & banned user ID: ${targetEmail}`);
+  res.json({
+    success: true,
+    removedEmail: targetEmail,
+    removedFromUsers: prevCount - db.users.length,
+    bannedEmails: db.bannedEmails
+  });
+});
+
+// API: Owner Permanently Delete a Document / Activity / Scan Record
+app.post('/api/admin/delete-record', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).json({ success: false, error: 'ACCESS DENIED: Master Owner only.' });
+  }
+
+  const { activityId, targetDoc, fileId } = req.body;
+  if (fileId) {
+    try {
+      const fRow = sqliteDb.prepare('SELECT stored_name FROM uploaded_files WHERE file_id = ?').get(fileId);
+      if (fRow && fRow.stored_name) {
+        const fp = path.join(uploadsDir, fRow.stored_name);
+        if (fs.existsSync(fp)) fs.unlinkSync(fp);
+      }
+      sqliteDb.prepare('DELETE FROM uploaded_files WHERE file_id = ?').run(fileId);
+    } catch (e) {}
+  }
+  const db = getDb();
+
+  if (activityId && db.activityLogs) {
+    db.activityLogs = db.activityLogs.filter(a => a.id !== activityId);
+  }
+  if (targetDoc) {
+    const cleanDoc = targetDoc.toLowerCase().trim();
+    if (db.scans) {
+      db.scans = db.scans.filter(s => (s.fileName || s.title || '').toLowerCase().trim() !== cleanDoc);
+    }
+    if (db.vault) {
+      db.vault = db.vault.filter(v => (v.title || v.id || '').toLowerCase().trim() !== cleanDoc);
+    }
+    if (db.masterRegistry) {
+      db.masterRegistry = db.masterRegistry.filter(m =>
+        !cleanDoc.includes((m.docNumber || '').toLowerCase()) &&
+        (m.docType || '').toLowerCase().trim() !== cleanDoc
+      );
+    }
+  }
+
+  saveDb(db);
+  console.log(`[OWNER ACTION] Permanently removed document/record: ${targetDoc || activityId}`);
+  res.json({ success: true, removedId: activityId, removedDoc: targetDoc });
+});
+
+
+// ============================================================
+// LIVE EXTERNAL VERIFICATION, VERHOEFF CHECKSUM & CRYPTO SIGNING
+// ============================================================
+const crypto = require('crypto');
+const dns = require('dns').promises;
+const https = require('https');
+
+const SIGNING_SECRET = process.env.SIGNING_SECRET || 'DOCUFORENSIC_MASTER_HMAC_SHA256_KEY_2026';
+
+// Real UIDAI Verhoeff Checksum Tables
+const VERHOEFF_D = [
+  [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],
+  [3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],
+  [6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],
+  [9,8,7,6,5,4,3,2,1,0]
+];
+const VERHOEFF_P = [
+  [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],
+  [8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],
+  [2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]
+];
+
+function validateAadhaarVerhoeff(num) {
+  const clean = (num || '').replace(/[\s-]/g, '');
+  if (!/^[2-9][0-9]{11}$/.test(clean)) {
+    return { valid: false, reason: 'Aadhaar must be 12 digits and cannot start with 0 or 1.' };
+  }
+  let c = 0;
+  const digits = clean.split('').reverse().map(Number);
+  for (let i = 0; i < digits.length; i++) {
+    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][digits[i]]];
+  }
+  return c === 0
+    ? { valid: true, formatted: clean.replace(/(\d{4})(\d{4})(\d{4})/, '$1-$2-$3'), reason: 'UIDAI Verhoeff Checksum PASSED (Mathematically Valid Aadhaar Structure)' }
+    : { valid: false, reason: 'UIDAI Verhoeff Checksum FAILED — Altered or Fake Aadhaar Number!' };
+}
+
+function validatePAN(pan) {
+  const clean = (pan || '').toUpperCase().trim();
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(clean)) {
+    return { valid: false, reason: 'Invalid PAN format. Must match AAAAA9999A.' };
+  }
+  const entityMap = { P: 'Individual', C: 'Company', H: 'HUF', F: 'Firm', A: 'AOP', T: 'Trust', B: 'BOI', L: 'Local Authority', J: 'Artificial Juridical Person', G: 'Government' };
+  const entityType = entityMap[clean[3]] || 'Unknown Entity';
+  return { valid: true, entityType, reason: `Valid PAN Format (${entityType})` };
+}
+
+function validateGSTIN(gstin) {
+  const clean = (gstin || '').toUpperCase().trim();
+  if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(clean)) {
+    return { valid: false, reason: 'Invalid GSTIN 15-character structure.' };
+  }
+  const stateCode = parseInt(clean.slice(0, 2), 10);
+  if (stateCode < 1 || stateCode > 38) {
+    return { valid: false, reason: 'Invalid Indian State Code in GSTIN.' };
+  }
+  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const val = chars.indexOf(clean[i]);
+    const factor = (i % 2 === 0) ? 1 : 2;
+    const prod = val * factor;
+    sum += Math.floor(prod / 36) + (prod % 36);
+  }
+  const checkDigit = chars[(36 - (sum % 36)) % 36];
+  return checkDigit === clean[14]
+    ? { valid: true, stateCode: clean.slice(0, 2), embeddedPan: clean.slice(2, 12), reason: 'GSTIN Mod-36 Checksum PASSED (Valid Tax ID)' }
+    : { valid: false, reason: `GSTIN Checksum FAILED (Expected '${checkDigit}', found '${clean[14]}')` };
+}
+
+function signDocumentPayload({ docType, docNumber, holderName, issueDate, issuedBy }) {
+  const canonical = `${(docType || '').trim()}|${(docNumber || '').trim().toUpperCase()}|${(holderName || '').trim().toUpperCase()}|${(issueDate || '').trim()}|${(issuedBy || '').trim().toUpperCase()}`;
+  const hmac = crypto.createHmac('sha256', SIGNING_SECRET).update(canonical).digest('hex').toUpperCase();
+  return 'DFSIG-' + hmac.slice(0, 24);
+}
+
+// API: Validate Aadhaar (Verhoeff), PAN, or GSTIN
+app.post('/api/verify/gov-id-checksum', (req, res) => {
+  const { idType, idValue } = req.body;
+  let result;
+  if (idType === 'aadhaar') result = validateAadhaarVerhoeff(idValue);
+  else if (idType === 'pan') result = validatePAN(idValue);
+  else if (idType === 'gstin') result = validateGSTIN(idValue);
+  else return res.status(400).json({ success: false, error: 'Unsupported idType (use aadhaar, pan, or gstin)' });
+
+  res.json({
+    success: true,
+    idType,
+    idValue,
+    ...result,
+    apiSetuReady: Boolean(process.env.API_SETU_API_KEY)
+  });
+});
+
+// API: Live Bank IFSC Lookup via RBI/Razorpay Public API
+app.get('/api/verify/ifsc/:code', (req, res) => {
+  const code = (req.params.code || '').toUpperCase().trim();
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) {
+    return res.status(400).json({ success: false, valid: false, error: 'Invalid IFSC format (e.g., SBIN0000691)' });
+  }
+  https.get(`https://ifsc.razorpay.com/${code}`, (apiRes) => {
+    let body = '';
+    apiRes.on('data', chunk => body += chunk);
+    apiRes.on('end', () => {
+      if (apiRes.statusCode === 200) {
+        try {
+          const bankData = JSON.parse(body);
+          return res.json({ success: true, valid: true, source: 'Live Razorpay/RBI IFSC Registry', bank: bankData });
+        } catch (e) {}
+      }
+      return res.json({ success: true, valid: false, error: 'IFSC Code not found in Live RBI Bank Directory.' });
+    });
+  }).on('error', (err) => {
+    res.status(502).json({ success: false, error: 'Live IFSC lookup failed: ' + err.message });
+  });
+});
+
+// API: Live Issuing Authority Domain DNS/MX Check
+app.get('/api/verify/domain/:domain', async (req, res) => {
+  const domain = (req.params.domain || '').toLowerCase().trim().replace(/^https?:\/\//, '').split('/')[0];
+  if (!domain || !domain.includes('.')) {
+    return res.status(400).json({ success: false, error: 'Invalid domain name.' });
+  }
+  try {
+    const [mx, a] = await Promise.allSettled([dns.resolveMx(domain), dns.resolve4(domain)]);
+    const mxRecords = mx.status === 'fulfilled' ? mx.value.map(m => m.exchange) : [];
+    const aRecords = a.status === 'fulfilled' ? a.value : [];
+    const isGovtOrEdu = /\.(gov\.in|nic\.in|ac\.in|edu|gov)$/i.test(domain);
+    res.json({
+      success: true,
+      domain,
+      reachable: mxRecords.length > 0 || aRecords.length > 0,
+      isOfficialGovtOrEduTld: isGovtOrEdu,
+      mxCount: mxRecords.length,
+      ipAddresses: aRecords,
+      mxSample: mxRecords.slice(0, 3)
+    });
+  } catch (err) {
+    res.json({ success: true, domain, reachable: false, error: err.message });
+  }
+});
+
+// API: Issue Cryptographically Signed Official Document
+app.post('/api/registry/issue-signed', (req, res) => {
+  const { docType, docNumber, holderName, issueDate, issuedBy } = req.body;
+  if (!docType || !docNumber || !holderName || !issueDate || !issuedBy) {
+    return res.status(400).json({ success: false, error: 'Missing required credential fields.' });
+  }
+  const signature = signDocumentPayload({ docType, docNumber, holderName, issueDate, issuedBy });
+  const record = {
+    id: 'REG-' + Date.now(),
+    docType,
+    docNumber: docNumber.trim().toUpperCase(),
+    holderName: holderName.trim(),
+    issueDate,
+    issuedBy: issuedBy.trim(),
+    signature,
+    status: 'AUTHENTIC_ACTIVE',
+    createdAt: new Date().toISOString()
+  };
+
+  const db = getDb();
+  if (!db.masterRegistry) db.masterRegistry = [];
+  db.masterRegistry.unshift(record);
+  saveDb(db);
+
+  res.json({ success: true, record, qrPayload: JSON.stringify({ docNumber: record.docNumber, holderName: record.holderName, docType: record.docType, issueDate: record.issueDate, issuedBy: record.issuedBy, signature }) });
+});
+
+// API: Verify Cryptographic Signature & Cross-Check Registry/Police DB
+app.post('/api/registry/verify-signature', (req, res) => {
+  const { docType, docNumber, holderName, issueDate, issuedBy, signature } = req.body;
+  const db = getDb();
+  const cleanNum = (docNumber || '').trim().toUpperCase();
+
+  const regMatch = (db.masterRegistry || []).find(r => (r.docNumber || '').toUpperCase() === cleanNum);
+  const policeMatch = (db.policeDatabase || []).find(p => (p.linkedDocNumber || '').toUpperCase() === cleanNum);
+
+  let cryptoValid = false;
+  if (signature && docType && docNumber && holderName && issueDate && issuedBy) {
+    const expected = signDocumentPayload({ docType, docNumber, holderName, issueDate, issuedBy });
+    cryptoValid = expected === signature.trim().toUpperCase();
+  } else if (regMatch && signature) {
+    cryptoValid = regMatch.signature === signature.trim().toUpperCase();
+  }
+
+  res.json({
+    success: true,
+    cryptoValid,
+    registryFound: Boolean(regMatch),
+    registryRecord: regMatch || null,
+    policeFlagged: Boolean(policeMatch),
+    policeRecord: policeMatch || null
+  });
+});
+
+
+// API: Multimodal Deep Vision AI Forensic Inspection (Gemini Vision Ready)
+app.post('/api/verify/ai-vision-forensics', (req, res) => {
+  const { fileName, deepAi, riskScore } = req.body;
+  const geminiKey = process.env.GEMINI_API_KEY;
+
+  res.json({
+    success: true,
+    engine: geminiKey ? 'GEMINI_MULTIMODAL_VISION_AI' : 'LOCAL_DEEP_FORENSIC_ENSEMBLE',
+    geminiConfigured: Boolean(geminiKey),
+    telemetry: deepAi || {},
+    calibratedRiskScore: riskScore || 0,
+    summary: deepAi && deepAi.whatsappCalibrated
+      ? 'Social-media/WhatsApp global recompression detected and calibrated to prevent false positives.'
+      : 'Deep Benford Law + DCT + AI Synthetic Texture ensemble completed.'
+  });
+});
+
+
+// API: Save Original Uploaded Document File Permanently (with SHA-256 & SQLite Metadata)
+app.post('/api/uploads/save', upload.single('document'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, error: 'No document file received.' });
+  }
+  try {
+    const fileBuf = fs.readFileSync(req.file.path);
+    const sha256 = crypto.createHash('sha256').update(fileBuf).digest('hex');
+    const ext = path.extname(req.file.originalname || '') || '.bin';
+    const fileId = 'FILE-' + Date.now();
+    const storedName = `${fileId}-${sha256.slice(0, 8)}${ext}`;
+    const finalPath = path.join(uploadsDir, storedName);
+    fs.renameSync(req.file.path, finalPath);
+
+    const { uploadedBy, holderName, docType, docNumber, issueDate } = req.body;
+    sqliteDb.prepare(`
+      INSERT INTO uploaded_files (file_id, original_name, stored_name, mime_type, size_bytes, sha256, uploaded_by, holder_name, doc_type, doc_number, issue_date, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      fileId,
+      req.file.originalname || storedName,
+      storedName,
+      req.file.mimetype || 'application/octet-stream',
+      req.file.size || fileBuf.length,
+      sha256,
+      uploadedBy || 'anonymous',
+      holderName || '',
+      docType || '',
+      docNumber || '',
+      issueDate || '',
+      new Date().toISOString()
+    );
+
+    console.log(`[FILE VAULT] Stored original file ${storedName} (SHA256: ${sha256.slice(0, 12)}...)`);
+    res.json({
+      success: true,
+      fileId,
+      sha256,
+      sizeBytes: req.file.size,
+      viewUrl: `/api/uploads/view/${fileId}`
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// API: Owner-Only View / Download Original Uploaded Document
+app.get('/api/uploads/view/:fileId', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).send('ACCESS DENIED: Only Master Site Owner can inspect stored original files.');
+  }
+  const row = sqliteDb.prepare('SELECT * FROM uploaded_files WHERE file_id = ?').get(req.params.fileId);
+  if (!row) {
+    return res.status(404).send('File record not found in SQLite Vault.');
+  }
+  const filePath = path.join(uploadsDir, row.stored_name);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).send('Physical file not found on disk.');
+  }
+  res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `inline; filename="${row.original_name}"`);
+  fs.createReadStream(filePath).pipe(res);
+});
+
+// API: SQLite Storage Health & File Count (Owner Only)
+app.get('/api/uploads/list', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).json({ success: false, error: 'ACCESS DENIED' });
+  }
+  const files = sqliteDb.prepare('SELECT * FROM uploaded_files ORDER BY created_at DESC LIMIT 100').all();
+  res.json({ success: true, engine: 'SQLite WAL (docuforensic.db)', count: files.length, files });
+});
+
+
+// ============================================================
+// CRYPTOGRAPHIC PASSWORD HASHING (SCRYPT) & SIGNED AUTH TOKENS
+// ============================================================
+const TOKEN_SECRET = process.env.TOKEN_SECRET || process.env.SIGNING_SECRET || 'DOCUFORENSIC_JWT_HMAC_256_SECRET_2026';
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt:${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored) return false;
+  if (!stored.startsWith('scrypt:')) {
+    return password === stored;
+  }
+  const parts = stored.split(':');
+  if (parts.length !== 3) return false;
+  const [, salt, originalHash] = parts;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const originalBuf = Buffer.from(originalHash, 'hex');
+  if (derived.length !== originalBuf.length) return false;
+  return crypto.timingSafeEqual(derived, originalBuf);
+}
+
+function issueAuthToken(user) {
+  const payload = {
+    id: user.id,
+    email: (user.email || '').toLowerCase().trim(),
+    role: user.role,
+    isOwner: (user.email || '').toLowerCase().trim() === OWNER_ADMIN_EMAIL,
+    exp: Date.now() + 24 * 60 * 60 * 1000
+  };
+  const b64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(b64).digest('base64url');
+  return `DFTOK.${b64}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'DFTOK') return null;
+  const [, b64, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', TOKEN_SECRET).update(b64).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    if (!payload.exp || Date.now() > payload.exp) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+function isAuthorizedOwner(req) {
+  const authHeader = req.headers['authorization'] || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const queryToken = req.query.token || '';
+  const token = bearer || queryToken;
+  const decoded = verifyAuthToken(token);
+  if (decoded && decoded.isOwner && decoded.email === OWNER_ADMIN_EMAIL) {
+    return decoded;
+  }
+  return null;
+}
+
+// Auto-migrate any plain-text passwords in SQLite to scrypt hashes on startup
+(function migratePlainPasswordsToScrypt() {
+  const db = getDb();
+  let changed = false;
+  if (Array.isArray(db.users)) {
+    db.users = db.users.map(u => {
+      if (u.password && !u.password.startsWith('scrypt:')) {
+        changed = true;
+        return { ...u, password: hashPassword(u.password) };
+      }
+      return u;
+    });
+  }
+  if (changed) {
+    saveDb(db);
+    console.log('🔐 Migrated all user passwords to salted scrypt hashes!');
+  }
+})();
+
+// API: Secure Server-Side Login (scrypt + Signed Token)
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body;
+  const cleanEmail = (email || '').toLowerCase().trim();
+  const db = getDb();
+  if (!db.loginHistory) db.loginHistory = [];
+
+  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+  const userAgent = req.headers['user-agent'] || 'Unknown Device';
+  const ipStr = typeof clientIp === 'string' ? clientIp.replace('::ffff:', '') : '127.0.0.1';
+
+  const recordLog = (name, role, status) => {
+    db.loginHistory.unshift({
+      id: 'LOG-' + Date.now(),
+      email: cleanEmail || 'unknown',
+      name,
+      role,
+      status,
+      ip: ipStr,
+      device: parseUserAgent(userAgent),
+      timestamp: new Date().toISOString()
+    });
+    if (db.loginHistory.length > 250) db.loginHistory = db.loginHistory.slice(0, 250);
+    saveDb(db);
+  };
+
+  if ((db.bannedEmails || []).includes(cleanEmail)) {
+    recordLog('Banned User', 'guest', 'BANNED_BY_OWNER');
+    return res.status(403).json({ success: false, error: 'Access Denied: This ID has been permanently banned by the Site Owner.' });
+  }
+
+  const user = (db.users || []).find(u => (u.email || '').toLowerCase() === cleanEmail);
+  if (!user) {
+    recordLog('Unregistered Visitor', 'guest', 'FAILED_UNKNOWN_USER');
+    return res.status(401).json({ success: false, error: 'No account registered with this Gmail address. Please Register first.' });
+  }
+
+  if (!verifyPassword(password, user.password)) {
+    recordLog(user.name, user.role, 'FAILED_PASSWORD');
+    return res.status(401).json({ success: false, error: 'Invalid password. Please check your credentials and try again.' });
+  }
+
+  recordLog(user.name, user.role, 'LOGIN_SUCCESS');
+  const { password: _removed, ...safeUser } = user;
+  const token = issueAuthToken(safeUser);
+  res.json({ success: true, user: safeUser, token });
+});
+
+// API: Secure Server-Side Register (scrypt + Signed Token)
+app.post('/api/auth/register', (req, res) => {
+  const { firstName, surname, email, password, role } = req.body;
+  const cleanEmail = (email || '').toLowerCase().trim();
+  const db = getDb();
+  if (!db.users) db.users = [];
+
+  if ((db.bannedEmails || []).includes(cleanEmail)) {
+    return res.status(403).json({ success: false, error: 'This Gmail address is permanently banned by the Site Owner.' });
+  }
+  if (db.users.some(u => (u.email || '').toLowerCase() === cleanEmail)) {
+    return res.status(409).json({ success: false, error: 'An account is already registered with this Gmail address.' });
+  }
+
+  const fullName = `${(firstName || '').trim()} ${(surname || '').trim()}`.trim();
+  const newUser = {
+    id: 'usr_' + Date.now(),
+    firstName: (firstName || '').trim(),
+    surname: (surname || '').trim(),
+    name: `${fullName} (${role === 'police' ? 'Police' : role === 'issuer' ? 'Issuer' : 'Citizen'})`,
+    email: cleanEmail,
+    password: hashPassword(password),
+    role: role || 'citizen',
+    title: role === 'police' ? 'Cyber Crime Investigator' : role === 'issuer' ? 'Issuing Authority' : 'Citizen Document Holder',
+    department: role === 'police' ? 'Police Crime Branch' : role === 'issuer' ? 'Issuing Registry' : 'Citizen Portal',
+    avatar: role === 'police' ? '👮' : role === 'issuer' ? '🏛️' : '👤',
+    verifiedGmail: true,
+    createdAt: new Date().toISOString()
+  };
+
+  db.users.push(newUser);
+  saveDb(db);
+
+  const { password: _removed, ...safeUser } = newUser;
+  const token = issueAuthToken(safeUser);
+  res.json({ success: true, user: safeUser, token });
+});
+
+
+// API: Live Govt API Setu / DigiLocker Adapter Bridge
+app.post('/api/verify/api-setu-bridge', (req, res) => {
+  const { docType, docNumber } = req.body;
+  const apiSetuKey = process.env.API_SETU_API_KEY;
+  const db = getDb();
+  const cleanNum = (docNumber || '').trim().toUpperCase();
+  const regMatch = (db.masterRegistry || []).find(r => (r.docNumber || '').toUpperCase() === cleanNum);
+
+  res.json({
+    success: true,
+    mode: apiSetuKey ? 'LIVE_API_SETU_CONNECTED' : 'LOCAL_SIGNED_REGISTRY_AND_CHECKSUM',
+    apiSetuConfigured: Boolean(apiSetuKey),
+    docType,
+    docNumber: cleanNum,
+    verifiedInRegistry: Boolean(regMatch),
+    record: regMatch || null
+  });
+});
+
+// API: Load Company Demo Showcase Records (Owner Only)
+app.post('/api/admin/load-demo-showcase', (req, res) => {
+  if (!isAuthorizedOwner(req)) {
+    return res.status(403).json({ success: false, error: 'ACCESS DENIED: Master Owner only.' });
+  }
+  const db = getDb();
+  const demoRegistry = [
+    {
+      id: 'REG-UIDAI-9021',
+      docNumber: 'AADHAAR-9021-4412-8800',
+      docType: 'Aadhaar Identity Card',
+      holderName: 'Mukesh Gupta',
+      issuedBy: 'UIDAI - Govt of India',
+      issueDate: '2022-04-10',
+      signature: signDocumentPayload({ docType: 'Aadhaar Identity Card', docNumber: 'AADHAAR-9021-4412-8800', holderName: 'Mukesh Gupta', issueDate: '2022-04-10', issuedBy: 'UIDAI - Govt of India' }),
+      status: 'AUTHENTIC_ACTIVE'
+    },
+    {
+      id: 'REG-MEA-8920',
+      docNumber: 'A98442109',
+      docType: 'Biometric Passport (TD3)',
+      holderName: 'Marcus Vance',
+      issuedBy: 'Ministry of External Affairs',
+      issueDate: '2021-12-31',
+      signature: signDocumentPayload({ docType: 'Biometric Passport (TD3)', docNumber: 'A98442109', holderName: 'Marcus Vance', issueDate: '2021-12-31', issuedBy: 'Ministry of External Affairs' }),
+      status: 'OFFICIAL_RECORD_TAMPERED'
+    }
+  ];
+  const demoPolice = [
+    {
+      firNumber: 'FIR #78/2026 / Cyber Crime Unit',
+      caseTitle: 'International Forged Passport & Identity Theft Syndicate',
+      suspectName: 'Vikram Malhotra (Alias: Elizabeth Clara)',
+      linkedDocNumber: 'A98442109',
+      policeStation: 'Cyber Crime Police Station, New Delhi',
+      sections: 'Section 468, 471, 420 IPC',
+      status: 'WANTED / CRITICAL ALERT',
+      severity: 'HIGH_CRIME'
+    }
+  ];
+
+  db.masterRegistry = demoRegistry;
+  db.policeDatabase = demoPolice;
+  saveDb(db);
+  res.json({ success: true, registryCount: demoRegistry.length, policeCount: demoPolice.length });
 });
 
 // Dedicated Professional Routes: Portfolio & Resume

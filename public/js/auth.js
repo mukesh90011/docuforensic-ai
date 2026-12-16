@@ -10,6 +10,8 @@
 class AuthManager {
   static USERS_KEY = 'docuforensic_users';
   static SESSION_KEY = 'docuforensic_session';
+  static TOKEN_KEY = 'docuforensic_auth_token';
+  static OWNER_EMAIL = 'kahanagupta84@gmail.com';
   static VAULT_KEY = 'docuforensic_vault';
   static OTP_KEY = 'docuforensic_active_otp';
   static MASTER_REGISTRY_KEY = 'docuforensic_master_registry';
@@ -25,191 +27,47 @@ class AuthManager {
 
   static defaultUsers = [
     {
-      id: 'usr_issuer_1',
-      firstName: 'Dr. Rajesh',
-      surname: 'Sharma',
-      name: 'Dr. Rajesh Sharma (Govt Registrar)',
-      email: 'uidai.issuing.authority@gmail.com',
-      password: 'admin',
-      role: 'issuer',
-      title: 'Chief Registrar & Govt Issuing Authority',
-      department: 'UIDAI & National Academic Accreditation Authority',
-      avatar: '🏛️',
-      verifiedGmail: true
-    },
-    {
-      id: 'usr_citizen_1',
-      firstName: 'Mukesh',
+      id: 'usr_owner_master',
+      firstName: 'Kahana',
       surname: 'Gupta',
-      name: 'Mukesh Gupta (Citizen)',
-      email: 'mukesh098@gmail.com',
-      password: 'user',
-      role: 'citizen',
-      title: 'Citizen Document Holder',
-      department: 'Citizen Self-Verification Portal',
-      avatar: '👤',
-      verifiedGmail: true
-    },
-    {
-      id: 'usr_police_1',
-      firstName: 'Inspector Vikram',
-      surname: 'Rathore',
-      name: 'Inspector Vikram Rathore',
-      email: 'cybercrime.investigator@gmail.com',
-      password: 'police',
-      role: 'police',
-      title: 'Senior Cyber Crime & Forensic Inspector',
-      department: 'Police Crime Branch & Forgery Investigation Unit',
-      avatar: '👮',
+      name: 'Kahana Gupta (Master Owner)',
+      email: 'kahanagupta84@gmail.com',
+      password: 'Kananmukii@1020',
+      role: 'issuer',
+      title: 'Master Site Owner & Chief Forensic Controller',
+      department: 'Master Command & Audit Vault',
+      avatar: '👑',
       verifiedGmail: true
     }
   ];
 
-  static defaultMasterRegistry = [
-    {
-      id: 'REG-UIDAI-9021',
-      docNumber: 'AADHAAR-9021-4412-8800',
-      docType: 'Aadhaar Identity Card',
-      holderName: 'Mukesh Gupta',
-      fatherName: 'Ramprasad Gupta',
-      dob: '1998-05-12',
-      address: 'Arya College Campus, Jaipur, Rajasthan, India',
-      issuedBy: 'Unique Identification Authority of India (UIDAI) - Govt of India',
-      issueDate: '2022-04-10',
-      sampleType: 'id_specimen',
-      status: 'AUTHENTIC_ACTIVE',
-      securityFeatures: ['Holographic Ashoka Emblem', 'Guilloche Micro-pattern', 'UIDAI Digital QR Stamp'],
-      crimeRecord: false
-    },
-    {
-      id: 'REG-MEA-8920',
-      docNumber: 'A98442109',
-      docType: 'Biometric Passport (TD3)',
-      holderName: 'Marcus Vance',
-      dob: '1989-08-14',
-      issuedBy: 'Ministry of External Affairs / Consular Division',
-      issueDate: '2021-12-31',
-      sampleType: 'passport',
-      status: 'OFFICIAL_RECORD_TAMPERED',
-      securityFeatures: ['ICAO 9303 MRZ Modulo-10 Checksum', 'UV Fluorescent Fibers'],
-      tamperNotice: 'Original registered name is "Marcus Vance". The uploaded document was modified with photo splicing to impersonate Elizabeth Clara with corrupted MRZ checksum.',
-      crimeRecord: true,
-      linkedFir: 'FIR #78/2026 - International Forged Passport Syndicate'
-    },
-    {
-      id: 'REG-CERT-AI-991',
-      docNumber: 'CERT-AI-2026-991',
-      docType: 'AI & Data Science Professional Certificate',
-      holderName: 'Mukesh Gupta',
-      institute: 'Arya College AI Training & Research Center',
-      issuedBy: 'National AI Accreditation Board & Arya College',
-      issueDate: '2026-05-15',
-      sampleType: 'clean',
-      status: 'AUTHENTIC_ACTIVE',
-      securityFeatures: ['Cryptographic Verification Hash', 'Digital Registrar Seal'],
-      crimeRecord: false
-    },
-    {
-      id: 'REG-INV-2026',
-      docNumber: 'INV-2026-8820',
-      docType: 'Commercial Tax Invoice',
-      issuedBy: 'Apex International Logistics & Customs Clearing',
-      billedTo: 'Global Freight Forwarders Ltd',
-      originalTotal: 3464.00,
-      issueDate: '2026-10-14',
-      sampleType: 'invoice',
-      status: 'OFFICIAL_RECORD_TAMPERED',
-      tamperNotice: 'Original registered invoice total is $3,464.00. The uploaded document was inflated to $9,464.00 (+$6,000 fraud).',
-      crimeRecord: true,
-      linkedFir: 'FIR #402/2025 - Financial Fraud & Invoice Inflation'
-    }
-  ];
+  static defaultMasterRegistry = [];
 
-  static defaultPoliceDatabase = [
-    {
-      firNumber: 'FIR #78/2026 / Cyber Crime Unit',
-      caseTitle: 'International Forged Passport & Identity Theft Syndicate',
-      suspectName: 'Vikram Malhotra (Alias: Elizabeth Clara / Fake Passport)',
-      linkedDocNumber: 'A98442109',
-      policeStation: 'Cyber Crime Police Station, New Delhi',
-      sections: 'Section 468, 471, 420 IPC (Forgery for Cheating & False Identity)',
-      status: 'WANTED / CRITICAL ALERT',
-      severity: 'HIGH_CRIME',
-      details: 'Suspect used spliced photo over genuine passport record A98442109 to flee immigration checkpoint.'
-    },
-    {
-      firNumber: 'FIR #402/2025 / EOW Branch',
-      caseTitle: 'Commercial Invoice Inflation & Bank Loan Fraud',
-      suspectName: 'Apex Trade Associates / Syndicate #4',
-      linkedDocNumber: 'INV-2026-8820',
-      policeStation: 'Economic Offences Wing (EOW)',
-      sections: 'Section 467, 471 IPC & Prevention of Money Laundering Act',
-      status: 'UNDER ACTIVE CHARGESHEET',
-      severity: 'FINANCIAL_CRIME',
-      details: 'Altered tax invoices by +$6,000 using digital font manipulation to claim unauthorized bank credits.'
-    }
-  ];
+  static defaultPoliceDatabase = [];
 
-  static defaultVault = [
-    {
-      id: 'DOC-9041',
-      title: 'United Federation Passport - Bio Page',
-      uploaderId: 'usr_uploader_1',
-      uploaderName: 'Sarah Jenkins',
-      timestamp: '2026-10-28 09:15:00 UTC',
-      fileType: 'Passport (TD3)',
-      filePath: './samples/sample-passport-tampered.svg',
-      sampleType: 'passport',
-      riskScore: 88,
-      status: 'FLAGGED_FORGERY',
-      statusText: 'Flagged Forgery',
-      notes: 'Photo boundary splicing and invalid ICAO 9303 MRZ check digits detected.'
-    },
-    {
-      id: 'DOC-8820',
-      title: 'Logistics Commercial Invoice #INV-2026',
-      uploaderId: 'usr_uploader_1',
-      uploaderName: 'Sarah Jenkins',
-      timestamp: '2026-10-28 08:40:00 UTC',
-      fileType: 'Invoice (Financial)',
-      filePath: './samples/sample-invoice-tampered.svg',
-      sampleType: 'invoice',
-      riskScore: 76,
-      status: 'PENDING_REVIEW',
-      statusText: 'Under Auditor Review',
-      notes: 'Subtotal calculation discrepancy (+$6,000 inflation).'
-    },
-    {
-      id: 'DOC-7104',
-      title: 'Biometric Federal Forensic ID Card',
-      uploaderId: 'usr_uploader_1',
-      uploaderName: 'Sarah Jenkins',
-      timestamp: '2026-10-27 16:20:00 UTC',
-      fileType: 'National ID (Photometric)',
-      filePath: './samples/sample-id-specimen.jpg',
-      sampleType: 'id_specimen',
-      riskScore: 5,
-      status: 'VERIFIED_AUTHENTIC',
-      statusText: 'Verified Authentic',
-      notes: 'Holographic eagle seal and micro-printing lines verified clean.'
-    },
-    {
-      id: 'DOC-6392',
-      title: 'National Accreditation Board Certificate',
-      uploaderId: 'usr_auditor_1',
-      uploaderName: 'Agent Marcus Vance',
-      timestamp: '2026-10-26 11:05:00 UTC',
-      fileType: 'Accreditation Diploma',
-      filePath: './samples/sample-certificate-clean.svg',
-      sampleType: 'clean',
-      riskScore: 4,
-      status: 'VERIFIED_AUTHENTIC',
-      statusText: 'Verified Authentic',
-      notes: 'Uniform sensor grain and verified cryptographic digital seal.'
-    }
-  ];
+  static defaultVault = [];
 
   static init() {
+    // Clean up all non-owner IDs and old records in browser localStorage once
+    if (!localStorage.getItem('docuforensic_clean_v11')) {
+      localStorage.setItem(this.USERS_KEY, JSON.stringify(this.defaultUsers));
+      localStorage.setItem(this.VAULT_KEY, JSON.stringify([]));
+      localStorage.setItem(this.MASTER_REGISTRY_KEY, JSON.stringify([]));
+      localStorage.setItem(this.POLICE_DB_KEY, JSON.stringify([]));
+      localStorage.removeItem('docuforensic_central_scans');
+      localStorage.removeItem('docuforensic_banned_emails');
+      localStorage.removeItem(this.SESSION_KEY);
+      // If a non-owner session was active, log them out
+      try {
+        const curSess = JSON.parse(localStorage.getItem(this.SESSION_KEY) || 'null');
+        if (!curSess || !curSess.email || curSess.email.toLowerCase() !== 'kahanagupta84@gmail.com') {
+          localStorage.removeItem(this.SESSION_KEY);
+        }
+      } catch (e) {
+        localStorage.removeItem(this.SESSION_KEY);
+      }
+      localStorage.setItem('docuforensic_clean_v11', 'true');
+    }
     // If old mock session exists (non-gmail), reset it so Cyber Gateway shows upfront
     const oldSess = localStorage.getItem(this.SESSION_KEY);
     if (oldSess) {
@@ -272,6 +130,9 @@ class AuthManager {
         }
         if (data.policeDatabase && data.policeDatabase.length) {
           localStorage.setItem(this.POLICE_DB_KEY, JSON.stringify(data.policeDatabase));
+        }
+        if (data.bannedEmails) {
+          localStorage.setItem('docuforensic_banned_emails', JSON.stringify(data.bannedEmails));
         }
         if (data.scans) {
           localStorage.setItem('docuforensic_central_scans', JSON.stringify(data.scans));
@@ -560,6 +421,13 @@ class AuthManager {
     }
 
     const cleanEmail = gmailCheck.email;
+    try {
+      const banned = JSON.parse(localStorage.getItem('docuforensic_banned_emails') || '[]');
+      if (banned.includes(cleanEmail)) {
+        this.recordLoginRemote(cleanEmail, 'Banned User', 'guest', 'BANNED_REGISTRATION_BLOCKED');
+        return { success: false, error: 'This Gmail address is permanently banned by the Site Owner.' };
+      }
+    } catch (e) {}
     const cleanFirst = firstName.trim();
     const cleanSurname = surname.trim();
     const fullName = `${cleanFirst} ${cleanSurname}`;
@@ -627,21 +495,58 @@ class AuthManager {
   /**
    * Authenticates user credentials
    */
+  /**
+   * Authenticates user credentials with security audit logging
+   */
+  static async loginRemote(email, password) {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (data.success && data.user && data.token) {
+        this.setToken(data.token);
+        localStorage.setItem(this.SESSION_KEY, JSON.stringify(data.user));
+        return { success: true, user: data.user, token: data.token };
+      }
+      return { success: false, error: data.error || 'Authentication failed.' };
+    } catch (e) {
+      return this.login(email, password);
+    }
+  }
+
   static login(email, password) {
     this.init();
     const cleanEmail = (email || '').toLowerCase().trim();
-    const users = JSON.parse(localStorage.getItem(this.USERS_KEY)) || [];
 
+    // Check if permanently banned by Master Owner
+    try {
+      const banned = JSON.parse(localStorage.getItem('docuforensic_banned_emails') || '[]');
+      if (banned.includes(cleanEmail)) {
+        this.recordLoginRemote(cleanEmail, 'Banned User', 'guest', 'BANNED_BY_OWNER');
+        return {
+          success: false,
+          error: 'Access Denied: This ID has been permanently removed & banned by the Site Owner.'
+        };
+      }
+    } catch (e) {}
+
+    const users = JSON.parse(localStorage.getItem(this.USERS_KEY)) || [];
     const user = users.find(u => u.email.toLowerCase() === cleanEmail);
 
     if (!user) {
+      this.recordLoginRemote(cleanEmail, 'Unregistered Visitor', 'guest', 'FAILED_UNKNOWN_USER');
       return { success: false, error: 'No account registered with this Gmail address. Please Register first.' };
     }
 
     if (user.password !== password) {
+      this.recordLoginRemote(cleanEmail, user.name, user.role, 'FAILED_PASSWORD');
       return { success: false, error: 'Invalid password. Please check your credentials and try again.' };
     }
 
+    this.recordLoginRemote(user.email, user.name, user.role, 'LOGIN_SUCCESS');
     localStorage.setItem(this.SESSION_KEY, JSON.stringify(user));
     return { success: true, user };
   }
@@ -649,8 +554,18 @@ class AuthManager {
   /**
    * Logs out active session
    */
+  static getToken() {
+    return localStorage.getItem(this.TOKEN_KEY) || '';
+  }
+
+  static setToken(token) {
+    if (token) localStorage.setItem(this.TOKEN_KEY, token);
+    else localStorage.removeItem(this.TOKEN_KEY);
+  }
+
   static logout() {
     localStorage.removeItem(this.SESSION_KEY);
+    localStorage.removeItem(this.TOKEN_KEY);
   }
 
   static isAuditor() {
@@ -661,6 +576,40 @@ class AuthManager {
   static isUploader() {
     const user = this.getCurrentUser();
     return user && user.role === 'citizen';
+  }
+
+  static isOwner() {
+    const user = this.getCurrentUser();
+    return Boolean(user && user.email && user.email.toLowerCase().trim() === this.OWNER_EMAIL.toLowerCase().trim());
+  }
+
+  static recordLoginRemote(email, name, role, status) {
+    try {
+      fetch('/api/admin/record-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, name, role, status })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  static recordActivity(actionType, targetDoc, details = '', verdict = '') {
+    try {
+      const user = this.getCurrentUser();
+      fetch('/api/admin/record-activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user ? user.email : 'guest@visitor',
+          name: user ? user.name : 'Unauthenticated Visitor',
+          role: user ? user.role : 'guest',
+          actionType,
+          targetDoc,
+          details,
+          verdict
+        })
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   static isIssuer() {
@@ -715,7 +664,7 @@ class AuthManager {
         body: JSON.stringify(newRecord)
       }).catch(() => {});
     } catch (e) {}
-
+    this.recordActivity('OFFICIAL_DOC_ISSUED', `${docData.docType} (${docData.docNumber})`, `Issued to: ${docData.holderName}`, 'OFFICIAL_REGISTERED');
     return newRecord;
   }
 
