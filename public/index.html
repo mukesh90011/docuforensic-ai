@@ -66,7 +66,7 @@
   <link rel="apple-touch-icon" href="./icons/logo.png">
 
   <!-- Core CSS -->
-  <link rel="stylesheet" href="./css/styles.css?v=17">
+  <link rel="stylesheet" href="./css/styles.css?v=18">
 </head>
 
 <body>
@@ -957,6 +957,7 @@
         <div><span style="color: var(--text-secondary);">📱 WhatsApp Guard:</span> <strong id="telWhatsapp" style="color: var(--accent-cyan);">--</strong></div>
         <div><span style="color: var(--text-secondary);">📺 Screen Moiré:</span> <strong id="telMoire" style="color: #fff;">--</strong></div>
         <div><span style="color: var(--text-secondary);">🧬 Neural MLP:</span> <strong id="telNeural" style="color: #ffd700;">--</strong></div>
+        <div><span style="color: var(--text-secondary);">📷 Auto QR Scan:</span> <strong id="telQr" style="color: #00ffcc;">--</strong></div>
       </div>
     
       <div class="tabs-nav">
@@ -1184,6 +1185,16 @@
             <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
               <input type="text" id="domainInput" placeholder="Domain (e.g. uidai.gov.in)" class="form-input" style="flex: 1; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
               <button id="btnVerifyDomain" class="btn btn-secondary" style="border-color: #00ffcc; color: #00ffcc; font-size: 0.78rem; padding: 0.45rem 0.7rem;">Check DNS</button>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <input type="text" id="pincodeInput" placeholder="PIN Code (e.g. 302001)" maxlength="6" class="form-input" style="flex: 1; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.8rem;">
+              <button id="btnVerifyPincode" class="btn btn-secondary" style="border-color: #00ffcc; color: #00ffcc; font-size: 0.78rem; padding: 0.45rem 0.7rem;">India Post PIN</button>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <input type="text" id="currencyFromInput" value="USD" maxlength="3" style="width: 58px; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem; font-size: 0.8rem; text-align: center;">
+              <span style="align-self: center; color: #aaa; font-size: 0.8rem;">→</span>
+              <input type="text" id="currencyToInput" value="INR" maxlength="3" style="width: 58px; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 0.45rem; font-size: 0.8rem; text-align: center;">
+              <button id="btnVerifyCurrency" class="btn btn-secondary" style="flex: 1; border-color: #ffd700; color: #ffd700; font-size: 0.76rem; padding: 0.45rem 0.6rem;">💱 Live Forex</button>
             </div>
             <div id="liveNetResultBox" style="margin-top: 0.5rem; font-size: 0.75rem; min-height: 22px;"></div>
           </div>
@@ -2070,15 +2081,16 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Application Logic Scripts -->
-  <script src="./js/forensic-core.js?v=17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="./js/forensic-core.js?v=18"></script>
   <script src="./js/document-validator.js"></script>
   <script src="./js/metadata-extractor.js"></script>
   <script src="./js/ocr-engine.js"></script>
   <script src="./js/forensic-report.js"></script>
-  <script src="./js/auth.js?v=17"></script>
+  <script src="./js/auth.js?v=18"></script>
   <script src="./js/pwa.js"></script>
   <script src="./js/dynamic-bg.js"></script>
-  <script src="./js/app.js?v=17"></script>
+  <script src="./js/app.js?v=18"></script>
 </body>
 
 </html>

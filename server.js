@@ -1489,7 +1489,7 @@ function isAuthorizedOwner(req) {
 })();
 
 // API: Secure Server-Side Login (scrypt + Signed Token)
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
   const cleanEmail = (email || '').toLowerCase().trim();
   const db = getDb();
@@ -1499,6 +1499,7 @@ app.post('/api/auth/login', (req, res) => {
   const userAgent = req.headers['user-agent'] || 'Unknown Device';
   const ipStr = typeof clientIp === 'string' ? clientIp.replace('::ffff:', '') : '127.0.0.1';
 
+  const ipLocation = await resolveIpLocation(ipStr);
   const recordLog = (name, role, status) => {
     db.loginHistory.unshift({
       id: 'LOG-' + Date.now(),
@@ -1508,6 +1509,7 @@ app.post('/api/auth/login', (req, res) => {
       status,
       ip: ipStr,
       device: parseUserAgent(userAgent),
+      location: ipLocation,
       timestamp: new Date().toISOString()
     });
     if (db.loginHistory.length > 250) db.loginHistory = db.loginHistory.slice(0, 250);
@@ -1639,6 +1641,98 @@ app.post('/api/admin/load-demo-showcase', (req, res) => {
   db.policeDatabase = demoPolice;
   saveDb(db);
   res.json({ success: true, registryCount: demoRegistry.length, policeCount: demoPolice.length });
+});
+
+
+// Helper: Resolve Public IP to City, Region, Country via ip-api.com
+async function resolveIpLocation(ip) {
+  if (!ip || ip === '127.0.0.1' || ip === '::1' || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(ip)) {
+    return 'Localhost / Wi-Fi LAN';
+  }
+  try {
+    const cleanIp = ip.split(',')[0].trim();
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const resp = await fetch(`http://ip-api.com/json/${encodeURIComponent(cleanIp)}?fields=status,country,regionName,city`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (resp.ok) {
+      const d = await resp.json();
+      if (d.status === 'success') {
+        return [d.city, d.regionName, d.country].filter(Boolean).join(', ');
+      }
+    }
+  } catch (e) {}
+  return 'External Network';
+}
+
+// API #1: Live India Post PIN Code & District/State Verification
+app.get('/api/verify/pincode/:pin', (req, res) => {
+  const pin = (req.params.pin || '').trim();
+  if (!/^[1-9][0-9]{5}$/.test(pin)) {
+    return res.status(400).json({ success: false, valid: false, error: 'Invalid 6-digit Indian PIN code.' });
+  }
+  https.get(`https://api.postalpincode.in/pincode/${pin}`, (apiRes) => {
+    let body = '';
+    apiRes.on('data', chunk => body += chunk);
+    apiRes.on('end', () => {
+      try {
+        const parsed = JSON.parse(body);
+        const first = Array.isArray(parsed) ? parsed[0] : null;
+        if (first && first.Status === 'Success' && Array.isArray(first.PostOffice) && first.PostOffice.length > 0) {
+          const po = first.PostOffice[0];
+          return res.json({
+            success: true,
+            valid: true,
+            source: 'India Post Official Registry',
+            pincode: pin,
+            postOffice: po.Name,
+            district: po.District,
+            state: po.State,
+            region: po.Region,
+            totalOffices: first.PostOffice.length
+          });
+        }
+        return res.json({ success: true, valid: false, error: 'PIN Code not found in India Post Registry.' });
+      } catch (e) {
+        return res.status(502).json({ success: false, error: 'Failed to parse India Post response.' });
+      }
+    });
+  }).on('error', (err) => {
+    res.status(502).json({ success: false, error: 'India Post API unreachable: ' + err.message });
+  });
+});
+
+// API #4: Live Currency Exchange Rate Verification for Commercial Invoices
+app.get('/api/verify/currency/:from/:to', (req, res) => {
+  const from = (req.params.from || 'USD').toUpperCase().trim();
+  const to = (req.params.to || 'INR').toUpperCase().trim();
+  if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to)) {
+    return res.status(400).json({ success: false, error: 'Use 3-letter currency codes (e.g. USD, INR, EUR).' });
+  }
+  https.get(`https://open.er-api.com/v6/latest/${from}`, (apiRes) => {
+    let body = '';
+    apiRes.on('data', chunk => body += chunk);
+    apiRes.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (data.result === 'success' && data.rates && data.rates[to]) {
+          return res.json({
+            success: true,
+            from,
+            to,
+            rate: data.rates[to],
+            lastUpdated: data.time_last_update_utc,
+            source: 'Open Exchange Rates Live API'
+          });
+        }
+        return res.status(404).json({ success: false, error: `Currency pair ${from}/${to} not found.` });
+      } catch (e) {
+        return res.status(502).json({ success: false, error: 'Failed to parse currency response.' });
+      }
+    });
+  }).on('error', (err) => {
+    res.status(502).json({ success: false, error: 'Currency API unreachable: ' + err.message });
+  });
 });
 
 // Dedicated Professional Routes: Portfolio & Resume

@@ -130,7 +130,10 @@ function initLoginAuditModal() {
             <div style="font-size: 0.7rem; color: var(--text-secondary); font-family: monospace;">${item.email}</div>
           </td>
           <td style="padding: 0.65rem 0.8rem;">${roleBadge}</td>
-          <td style="padding: 0.65rem 0.8rem; font-family: monospace; color: var(--accent-cyan); font-weight: 600;">${item.ip || '127.0.0.1'}</td>
+          <td style="padding: 0.65rem 0.8rem;">
+            <div style="font-family: monospace; color: var(--accent-cyan); font-weight: 600;">${item.ip || '127.0.0.1'}</div>
+            <div style="font-size: 0.68rem; color: #00ffcc;">📍 ${item.location || 'Localhost / LAN'}</div>
+          </td>
           <td style="padding: 0.65rem 0.8rem; color: #ccc;">${item.device || 'Web Browser'}</td>
           <td style="padding: 0.65rem 0.8rem;">${statusBadge}${item.userRemoved ? ' <span style="color:#ff3366;font-size:0.65rem;">(BANNED)</span>' : ''}</td>
           <td style="padding: 0.65rem 0.8rem;">
@@ -392,6 +395,46 @@ function initLiveExternalVerifyTab() {
         }
       } catch (e) {
         netBox.innerHTML = '<span style="color: #ff3366;">DNS check failed</span>';
+      }
+    });
+  }
+
+  const btnPin = document.getElementById('btnVerifyPincode');
+  if (btnPin && netBox) {
+    btnPin.addEventListener('click', async () => {
+      const pin = document.getElementById('pincodeInput').value.trim();
+      if (!pin) return;
+      netBox.innerHTML = '<span style="color: #00ffcc;">Querying India Post Registry...</span>';
+      try {
+        const res = await fetch('/api/verify/pincode/' + encodeURIComponent(pin));
+        const d = await res.json();
+        if (d.valid) {
+          netBox.innerHTML = `<span style="color: #00ff88; font-weight: 700;">✅ PIN ${d.pincode}: ${d.postOffice}</span><br><span style="color: #ccc;">District: ${d.district}, State: ${d.state}</span>`;
+        } else {
+          netBox.innerHTML = `<span style="color: #ff3366; font-weight: 700;">❌ ${d.error || 'Invalid PIN'}</span>`;
+        }
+      } catch (e) {
+        netBox.innerHTML = '<span style="color: #ff3366;">India Post lookup failed</span>';
+      }
+    });
+  }
+
+  const btnCurr = document.getElementById('btnVerifyCurrency');
+  if (btnCurr && netBox) {
+    btnCurr.addEventListener('click', async () => {
+      const f = (document.getElementById('currencyFromInput').value || 'USD').trim().toUpperCase();
+      const t = (document.getElementById('currencyToInput').value || 'INR').trim().toUpperCase();
+      netBox.innerHTML = '<span style="color: #ffd700;">Fetching Live Forex Rate...</span>';
+      try {
+        const res = await fetch(`/api/verify/currency/${encodeURIComponent(f)}/${encodeURIComponent(t)}`);
+        const d = await res.json();
+        if (d.success) {
+          netBox.innerHTML = `<span style="color: #00ff88; font-weight: 700;">💱 1 ${d.from} = ${d.rate} ${d.to}</span><br><span style="color: #aaa; font-size: 0.7rem;">Updated: ${d.lastUpdated || 'Live'}</span>`;
+        } else {
+          netBox.innerHTML = `<span style="color: #ff3366;">❌ ${d.error}</span>`;
+        }
+      } catch (e) {
+        netBox.innerHTML = '<span style="color: #ff3366;">Currency lookup failed</span>';
       }
     });
   }
@@ -713,6 +756,29 @@ async function runFullForensicAudit(imgSource, sampleTypeHint = null) {
 
     renderActiveFilterLayer();
     updateRiskRadar(results);
+    try {
+      const telQr = document.getElementById('telQr');
+      if (telQr && typeof window.jsQR === 'function' && imgSource) {
+        const qCanvas = document.createElement('canvas');
+        const qw = Math.min(imgSource.naturalWidth || imgSource.width || 800, 1000);
+        const qh = Math.round(qw * ((imgSource.naturalHeight || imgSource.height || 600) / (imgSource.naturalWidth || imgSource.width || 800)));
+        qCanvas.width = qw;
+        qCanvas.height = qh;
+        const qCtx = qCanvas.getContext('2d');
+        qCtx.drawImage(imgSource, 0, 0, qw, qh);
+        const qImg = qCtx.getImageData(0, 0, qw, qh);
+        const qrCode = window.jsQR(qImg.data, qw, qh);
+        if (qrCode && qrCode.data) {
+          telQr.textContent = '✅ Decoded: ' + qrCode.data.slice(0, 38) + (qrCode.data.length > 38 ? '...' : '');
+          telQr.style.color = '#00ff88';
+          const sigBox = document.getElementById('cryptoSigInput');
+          if (sigBox && !sigBox.value) sigBox.value = qrCode.data;
+        } else {
+          telQr.textContent = 'No QR in document';
+          telQr.style.color = 'var(--text-secondary)';
+        }
+      }
+    } catch (qrErr) {}
     if (results.deepAi) {
       const elAi = document.getElementById('telAiProb');
       const elBen = document.getElementById('telBenford');
