@@ -1,0 +1,18 @@
+name: Global 24/7 Keep-Alive Heartbeat
+
+on:
+  schedule:
+    # Runs every 5 minutes 24/7/365 from GitHub Cloud Runners (even when local PC is off)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping DocuForensic AI Production Health Endpoint
+        run: |
+          echo "Pinging https://docuforensic-ai.onrender.com/api/health ..."
+          curl --fail --retry 3 --retry-delay 10 --max-time 60 -sS https://docuforensic-ai.onrender.com/api/health
+          echo ""
+          echo "Server is ONLINE and awake globally!"
