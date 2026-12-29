@@ -181,8 +181,14 @@ async function sendUniversalEmail(mailOptions) {
 const sendMailWithDualFallback = sendUniversalEmail;
 
 // Enable CORS and JSON parsing
+const allowedOrigins = (process.env.ALLOWED_ORIGIN || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : true,
+  origin: allowedOrigins.length > 0
+    ? allowedOrigins
+    : (process.env.NODE_ENV === 'production' ? false : true),
   credentials: true
 }));
 app.use((req, res, next) => {
