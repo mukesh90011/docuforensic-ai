@@ -15,7 +15,8 @@ const DocumentValidator = require('./public/js/document-validator');
 const MetadataExtractor = require('./public/js/metadata-extractor');
 
 const app = express();
-const PORT = process.env.PORT || 8000;
+app.set('trust proxy', 1);
+const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? Number(process.env.PORT) : 8000;
 const HOST = '0.0.0.0';
 
 // Global tunnel URL store
@@ -24,8 +25,8 @@ let activeTunnelUrl = 'https://clear-dancers-wonder.loca.lt';
 // ==========================================
 // Centralized Multi-Transport Email Dispatch Engine (HTTPS REST + SMTP)
 // ==========================================
-const emailUser = process.env.EMAIL_USER || 'mukesh24aiaryacollege.in@gmail.com';
-const emailPass = process.env.EMAIL_PASS || 'skgbhspruscyoynn';
+const emailUser = process.env.EMAIL_USER || '';
+const emailPass = process.env.EMAIL_PASS || '';
 const brevoApiKey = process.env.BREVO_API_KEY || '';
 const gmailWebhookUrl = process.env.GMAIL_WEBHOOK_URL || process.env.GOOGLE_SCRIPT_URL || '';
 const resendApiKey = process.env.RESEND_API_KEY || '';
@@ -57,13 +58,15 @@ const fallbackTransporter = nodemailer.createTransport({
 });
 
 // Pre-warm the SMTP connection pool in background on startup for instant dispatch
-fastGmailTransporter.verify((err) => {
-  if (err) {
-    console.warn('⚠️ [Pre-warm Gmail SMTP Notice]: Will initialize on first request');
-  } else {
-    console.log('⚡ [SMTP Engine Warm & Ready]: Sub-second email delivery active!');
-  }
-});
+if (emailUser && emailPass && process.env.NODE_ENV !== 'test') {
+  fastGmailTransporter.verify((err) => {
+    if (err) {
+      console.warn('⚠️ [Pre-warm Gmail SMTP Notice]: Will initialize on first request');
+    } else {
+      console.log('⚡ [SMTP Engine Warm & Ready]: Sub-second email delivery active!');
+    }
+  });
+}
 
 // Universal Dispatcher: Prioritizes HTTPS Port 443 on Cloud (Render) to bypass SMTP port blocking
 async function sendUniversalEmail(mailOptions) {
@@ -178,16 +181,28 @@ async function sendUniversalEmail(mailOptions) {
 const sendMailWithDualFallback = sendUniversalEmail;
 
 // Enable CORS and JSON parsing
-app.use(cors());
-app.use(express.json({ limit: '50mb' }));
+app.use(cors({
+  origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : true,
+  credentials: true
+}));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+app.use(express.json({ limit: '50mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Setup temporary upload storage for large documents
-const uploadsDir = path.join(__dirname, 'uploads');
+const uploadsDir = process.env.DOCUFORENSIC_UPLOADS_DIR ? path.resolve(process.env.DOCUFORENSIC_UPLOADS_DIR) : path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
 // Setup Central Multi-Device Database Storage
-const dataDir = path.join(__dirname, 'data');
+const dataDir = process.env.DOCUFORENSIC_DATA_DIR ? path.resolve(process.env.DOCUFORENSIC_DATA_DIR) : path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 const dbPath = path.join(dataDir, 'database.json');
 
@@ -195,7 +210,7 @@ const dbPath = path.join(dataDir, 'database.json');
 // ACID SQLITE RELATIONAL DATABASE ENGINE (WAL MODE) + FILE VAULT
 // ============================================================
 const { DatabaseSync } = require('node:sqlite');
-const sqlitePath = path.join(__dirname, 'data', 'docuforensic.db');
+const sqlitePath = path.join(dataDir, 'docuforensic.db');
 const sqliteDb = new DatabaseSync(sqlitePath);
 sqliteDb.exec('PRAGMA journal_mode = WAL;');
 sqliteDb.exec(`
@@ -318,14 +333,28 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 // API: Health Check
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ONLINE',
-    version: '1.0.0',
-    app: 'DocuForensic AI',
-    keepAlive: 'ACTIVE_24_7',
-    timestamp: new Date().toISOString()
-  });
+app.get('/api/health', async (req, res) => {
+  try {
+    const { isPostgres, queryOne, initDatabase } = require('./saas/db');
+    const { getR2Config } = require('./saas/storage');
+    await initDatabase();
+    await queryOne('SELECT 1 AS ok');
+    const r2 = getR2Config();
+    const keyId = process.env.RAZORPAY_KEY_ID || '';
+    res.json({
+      status: 'ONLINE',
+      version: '1.0.0',
+      app: 'DocuForensic AI',
+      database: 'connected',
+      databaseDriver: isPostgres() ? 'postgresql' : 'sqlite',
+      storageDriver: r2.configured ? 'cloudflare_r2' : 'local_private',
+      paymentMode: (keyId.startsWith('rzp_live_') && process.env.ALLOW_LIVE_PAYMENTS === 'true') ? 'LIVE' : 'TEST_ONLY',
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    res.status(503).json({ status: 'DEGRADED', database: 'unreachable', timestamp: new Date().toISOString() });
+  }
 });
 
 // API: Raw GitHub Profile README
@@ -360,20 +389,22 @@ function initKeepAliveHeartbeat() {
   }, KEEP_ALIVE_INTERVAL);
 }
 
-// Start keep-alive worker
-initKeepAliveHeartbeat();
+// Start keep-alive & search broadcast workers only outside test/disabled-background mode
+if (process.env.NODE_ENV !== 'test' && process.env.DISABLE_BACKGROUND_JOBS !== 'true') {
+  initKeepAliveHeartbeat();
 
-// Universal Search Engine Submission & IndexNow Broadcast (Google, Bing, Yahoo, DuckDuckGo, Brave, Yandex)
-try {
-  const { runUniversalSearchBroadcast } = require('./scripts/submit-search-engines');
-  setTimeout(() => {
-    runUniversalSearchBroadcast().catch(() => {});
-  }, 10000);
-  setInterval(() => {
-    runUniversalSearchBroadcast().catch(() => {});
-  }, 24 * 60 * 60 * 1000);
-} catch (e) {
-  console.warn('Search broadcaster notice:', e.message);
+  // Universal Search Engine Submission & IndexNow Broadcast (Google, Bing, Yahoo, DuckDuckGo, Brave, Yandex)
+  try {
+    const { runUniversalSearchBroadcast } = require('./scripts/submit-search-engines');
+    setTimeout(() => {
+      runUniversalSearchBroadcast().catch(() => {});
+    }, 10000);
+    setInterval(() => {
+      runUniversalSearchBroadcast().catch(() => {});
+    }, 24 * 60 * 60 * 1000);
+  } catch (e) {
+    console.warn('Search broadcaster notice:', e.message);
+  }
 }
 
 // ===================================================================
@@ -528,7 +559,7 @@ app.post('/api/db/user/login', (req, res) => {
   const db = getDb();
   const cleanEmail = (email || '').trim().toLowerCase();
 
-  const user = (db.users || []).find(u => u.email.toLowerCase() === cleanEmail && u.password === password);
+  const user = (db.users || []).find(u => u.email.toLowerCase() === cleanEmail && verifyPassword(password, u.password));
   if (!user) {
     return res.status(401).json({ success: false, error: 'Invalid Gmail address or Cyber Password.' });
   }
@@ -668,15 +699,7 @@ app.post('/api/db/client-sync', (req, res) => {
   const db = getDb();
   let changed = false;
 
-  // Merge users
-  if (Array.isArray(clientData.users)) {
-    clientData.users.forEach(cu => {
-      if (cu.email && !db.users.some(u => u.email.toLowerCase() === cu.email.toLowerCase())) {
-        db.users.push(cu);
-        changed = true;
-      }
-    });
-  }
+  // Security: Never allow unauthenticated client-sync to inject or overwrite user accounts
 
   // Merge masterRegistry
   if (Array.isArray(clientData.masterRegistry)) {
@@ -762,9 +785,9 @@ app.post('/api/send-otp', async (req, res) => {
   const baseUrl = `${protocol}://${host}`;
   const verifyLink = `${baseUrl}/?verify_email=${encodeURIComponent(email)}&verify_code=${code}`;
 
-  // Attempt real email dispatch via Gmail SMTP with fallback credentials for Render production
-  const emailUser = process.env.EMAIL_USER || 'mukesh24aiaryacollege.in@gmail.com';
-  const emailPass = process.env.EMAIL_PASS || 'skgbhspruscyoynn';
+  // Attempt real email dispatch via configured environment credentials
+  const emailUser = process.env.EMAIL_USER || '';
+  const emailPass = process.env.EMAIL_PASS || '';
 
   if (emailUser && emailPass) {
     try {
@@ -874,8 +897,8 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 
   console.log(`🔐 [Password Reset]: Generated PIN for ${cleanEmail}: ${resetCode}`);
 
-  const emailUser = process.env.EMAIL_USER || 'mukesh24aiaryacollege.in@gmail.com';
-  const emailPass = process.env.EMAIL_PASS || 'skgbhspruscyoynn';
+  const emailUser = process.env.EMAIL_USER || '';
+  const emailPass = process.env.EMAIL_PASS || '';
 
   if (emailUser && emailPass) {
     try {
@@ -938,6 +961,9 @@ app.post('/api/auth/reset-password', (req, res) => {
   }
 
   const cleanEmail = email.trim().toLowerCase();
+  if (cleanEmail === OWNER_ADMIN_EMAIL) {
+    return res.status(403).json({ success: false, error: 'Super-Admin password cannot be reset via public endpoint. Use CLI reset.' });
+  }
   const tokenRecord = passwordResetTokens.get(cleanEmail);
 
   if (!tokenRecord || tokenRecord.resetCode !== resetCode.trim()) {
@@ -1119,7 +1145,7 @@ const crypto = require('crypto');
 const dns = require('dns').promises;
 const https = require('https');
 
-const SIGNING_SECRET = process.env.SIGNING_SECRET || 'DOCUFORENSIC_MASTER_HMAC_SHA256_KEY_2026';
+const SIGNING_SECRET = process.env.SIGNING_SECRET || crypto.randomBytes(32).toString('hex');
 
 // Real UIDAI Verhoeff Checksum Tables
 const VERHOEFF_D = [
@@ -1404,7 +1430,7 @@ app.get('/api/uploads/list', (req, res) => {
 // ============================================================
 // CRYPTOGRAPHIC PASSWORD HASHING (SCRYPT) & SIGNED AUTH TOKENS
 // ============================================================
-const TOKEN_SECRET = process.env.TOKEN_SECRET || process.env.SIGNING_SECRET || 'DOCUFORENSIC_JWT_HMAC_256_SECRET_2026';
+const TOKEN_SECRET = process.env.TOKEN_SECRET || SIGNING_SECRET;
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -1735,6 +1761,21 @@ app.get('/api/verify/currency/:from/:to', (req, res) => {
   });
 });
 
+
+// Mount Multi-Tenant SaaS Platform APIs & React SaaS App
+const saasRoutes = require('./saas/routes');
+app.use('/api/saas', saasRoutes);
+app.get('/saas', (req, res) => {
+  const saasIndex = path.join(__dirname, 'public', 'saas', 'index.html');
+  if (fs.existsSync(saasIndex)) return res.sendFile(saasIndex);
+  res.status(200).send('React SaaS frontend building...');
+});
+app.use('/saas', (req, res) => {
+  const saasIndex = path.join(__dirname, 'public', 'saas', 'index.html');
+  if (fs.existsSync(saasIndex)) return res.sendFile(saasIndex);
+  res.redirect('/');
+});
+
 // Dedicated Professional Routes: Portfolio & Resume
 app.get('/portfolio', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'portfolio.html'));
@@ -1750,13 +1791,27 @@ app.use((req, res) => {
 });
 
 // Start Server on all interfaces (0.0.0.0)
-app.listen(PORT, HOST, () => {
+const httpServer = app.listen(PORT, HOST, () => {
+  const actualPort = httpServer.address().port;
   const localIp = getLocalIpv4();
   console.log(`====================================================`);
   console.log(`🚀 DocuForensic AI Server running successfully!`);
-  console.log(`🌐 Localhost URL: http://localhost:${PORT}`);
-  console.log(`🌐 Network URL:   http://${localIp}:${PORT} (Open from any browser on phone/PC)`);
+  console.log(`🌐 Localhost URL: http://localhost:${actualPort}`);
+  console.log(`🌐 Network URL:   http://${localIp}:${actualPort} (Open from any browser on phone/PC)`);
   console.log(`🌍 Public Tunnel: ${activeTunnelUrl}`);
   console.log(`📱 App (PWA):     Open any URL in browser and click 'Install App'`);
   console.log(`====================================================`);
 });
+
+// Graceful HTTP & database connection shutdown
+const { closeDatabase } = require('./saas/db');
+async function gracefulShutdown() {
+  const forceTimer = setTimeout(() => process.exit(1), 5000);
+  if (typeof forceTimer.unref === 'function') forceTimer.unref();
+  try { await new Promise((resolve) => httpServer.close(resolve)); } catch (e) {}
+  try { sqliteDb.close(); } catch (e) {}
+  await closeDatabase();
+  process.exit(0);
+}
+process.on('SIGINT', gracefulShutdown);
+process.on('SIGTERM', gracefulShutdown);

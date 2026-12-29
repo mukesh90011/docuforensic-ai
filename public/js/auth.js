@@ -32,7 +32,7 @@ class AuthManager {
       surname: 'Gupta',
       name: 'Kahana Gupta (Master Owner)',
       email: 'kahanagupta84@gmail.com',
-      password: 'Kananmukii@1020',
+      password: '', // Authenticated server-side via /api/auth/login
       role: 'issuer',
       title: 'Master Site Owner & Chief Forensic Controller',
       department: 'Master Command & Audit Vault',

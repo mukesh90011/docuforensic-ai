@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: docuforensic-ai-staging
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev && cd client && npm ci --include=dev && npm run build
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.0.0
+      - key: NODE_ENV
+        value: production
+      - key: ALLOW_LIVE_PAYMENTS
+        value: "false"
+      - key: DISABLE_BACKGROUND_JOBS
+        value: "true"
+      - key: PG_SSL_DISABLE
+        value: "false"
+      - key: PG_SSL_REJECT_UNAUTHORIZED
+        value: "false"
+      - key: R2_SIGNED_URL_TTL_SECONDS
+        value: "120"
+      - key: TOKEN_SECRET
+        sync: false
+      - key: SIGNING_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_DEFAULT_PASSWORD
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
